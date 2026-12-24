@@ -1,0 +1,71 @@
+name: Send feedback
+description: Tell me about a bug, something confusing, or something you liked.
+title: "Feedback: "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for playing Inkwell. Short answers are fine. One thing per form is best.
+        A screenshot helps a lot: press Cmd Shift 4, then drag the picture into any box below.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - Something broke or went wrong
+        - I got stuck or confused
+        - An idea or a wish
+        - Something I liked
+    validations:
+      required: true
+  - type: textarea
+    id: doing
+    attributes:
+      label: What were you doing?
+      description: Which screen, and what you pressed just before.
+      placeholder: "In a dungeon, I pressed Go south..."
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: dropdown
+    id: genre
+    attributes:
+      label: Which genre?
+      options:
+        - The tutorial
+        - Fantasy
+        - Western
+        - Horror
+        - Sci-Fi
+        - Post-Apocalyptic
+        - Not sure
+  - type: dropdown
+    id: rules
+    attributes:
+      label: Which rules?
+      options:
+        - Cairn
+        - White Box (D&D)
+        - My own / just dice
+        - Not sure
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: In the app's menu, About Inkwell.
+      placeholder: "1.0"
+  - type: input
+    id: mac
+    attributes:
+      label: macOS version (if you know it)
+      placeholder: "15.2"

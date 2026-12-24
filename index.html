@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkwell playtest</title>
+<meta name="description" content="Inkwell is a Mac app for playing solo tabletop RPGs. Help test it.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="assets/blackletter.css">
+<script>
+  // ===== THE TWO LINKS TO FILL IN =====================================================================
+  // DOWNLOAD_URL: the zipped app, e.g. a GitHub Release file. Leave it empty and the page says "Download coming soon".
+  const DOWNLOAD_URL = '';
+  // FEEDBACK_URL: where "Send feedback" goes. Leave it empty and, on GitHub Pages, it opens this repo's feedback
+  // form (.github/ISSUE_TEMPLATE/feedback.yml). Put a Google Form link here to use that instead.
+  const FEEDBACK_URL = '';
+  // =====================================================================================================
+</script>
+<style>
+:root{
+  --bg:#fff; --fg:#000;
+  --black:"Blackletter","Pirata One",ui-serif,Georgia,serif;
+  --mono:"IBM Plex Mono","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --checker:repeating-conic-gradient(var(--fg) 0 25%, var(--bg) 0 50%) 0 0/2px 2px;
+  --stipple:radial-gradient(var(--fg) .9px,transparent 1.1px) 0 0/3px 3px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#000;--fg:#fff;color-scheme:dark}
+  .shot img{filter:invert(1)}
+}
+*{box-sizing:border-box}
+html{background:var(--stipple),var(--bg)}
+body{margin:0;color:var(--fg);font:15px/1.55 var(--mono);-webkit-font-smoothing:none}
+::selection{background:var(--fg);color:var(--bg)}
+:focus-visible{outline:2px dashed var(--fg);outline-offset:3px}
+a{color:inherit;text-decoration:underline dashed;text-underline-offset:4px}
+
+.page{background:var(--bg);max-width:760px;margin:24px auto;border:5px solid var(--fg);box-shadow:12px 12px 0 var(--fg)}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:2px solid var(--fg)}
+.logo{width:32px;height:30px;fill:var(--fg);shape-rendering:crispEdges;flex:none}
+.brand{font:400 30px/1 var(--black);letter-spacing:.06em;padding:4px 9px 3px;background:var(--fg);color:var(--bg)}
+.tag{margin-left:auto;font-size:11px;letter-spacing:.2em;text-transform:uppercase;border:1px solid var(--fg);padding:2px 6px}
+
+.head{background:var(--fg);color:var(--bg);padding:18px 24px 22px}
+.kicker{display:block;font-size:12px;letter-spacing:.3em;text-transform:uppercase}
+h1{font:400 44px/1.05 var(--black);letter-spacing:.01em;margin:6px 0 8px}
+.head p{margin:0;max-width:34em}
+
+section{padding:18px 24px 20px;border-bottom:3px solid var(--fg)}
+section:last-of-type{border-bottom:0}
+h2{font:400 30px/1.1 var(--black);letter-spacing:.01em;margin:0 0 10px}
+p{margin:0 0 10px}
+ul,ol{margin:0 0 10px;padding-left:1.4em}
+li{margin:0 0 6px}
+.small{font-size:13px}
+
+.btn{display:inline-block;font:inherit;font-weight:700;color:var(--fg);background:var(--bg);border:3px solid var(--fg);padding:9px 16px;text-decoration:none;cursor:pointer}
+.btn:hover{background:var(--fg);color:var(--bg)}
+.btn:active{background:var(--checker);color:var(--fg)}
+.btn.off{border-style:dashed;opacity:.55;cursor:default;font-weight:400}
+.btn.off:hover{background:var(--bg);color:var(--fg)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:4px 0 12px}
+
+.box{border:1px dashed var(--fg);padding:10px 14px;margin:10px 0}
+.box.hard{border:2px solid var(--fg);padding:5px;background:radial-gradient(var(--fg) .8px,transparent 1px) 0 0/3px 3px}
+.box.hard>div{background:var(--bg);padding:8px 12px}
+code,kbd{font:inherit;border:1px solid var(--fg);padding:0 4px;font-size:13px;word-break:break-all}
+
+.todo{list-style:none;padding:0;counter-reset:n}
+.todo li{display:flex;gap:12px;align-items:baseline;padding:8px 2px;border-bottom:1px dashed var(--fg);margin:0}
+.todo li::before{counter-increment:n;content:counter(n);flex:none;min-width:1.7em;text-align:center;border:1px solid var(--fg);font-size:13px}
+.todo li:first-child::before{background:var(--fg);color:var(--bg)}
+
+.shots{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:14px 0 4px}
+.shots>*,.pair>*{min-width:0}
+.shot{margin:0;border:2px solid var(--fg)}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{border-top:2px solid var(--fg);padding:4px 10px;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+
+footer{padding:12px 24px;border-top:3px solid var(--fg);font-size:12px}
+
+@media (max-width:600px){
+  body{font-size:14px}
+  .page{margin:0;border-width:0;box-shadow:none}
+  .head,section,footer{padding-left:16px;padding-right:16px}
+  h1{font-size:34px}
+  h2{font-size:26px}
+  .pair{grid-template-columns:minmax(0,1fr)}
+  .tag{display:none}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="bar">
+    <svg class="logo" viewBox="0 0 32 30" aria-hidden="true"><path d="M27 0h3v1h-3zM25 1h2v1h-2zM28 1h3v1h-3zM23 2h3v1h-3zM27 2h3v1h-3zM22 3h3v1h-3zM26 3h3v1h-3zM21 4h3v1h-3zM25 4h3v1h-3zM20 5h3v1h-3zM24 5h3v1h-3zM20 6h2v1h-2zM23 6h3v1h-3zM20 7h1v1h-1zM22 7h2v1h-2zM19 8h3v1h-3zM19 9h1v1h-1zM11 10h10v1h-10zM11 11h10v1h-10zM12 12h8v1h-8zM12 13h8v1h-8zM9 14h14v1h-14zM7 15h3v1h-3zM11 15h14v1h-14zM6 16h3v1h-3zM10 16h16v1h-16zM5 17h3v1h-3zM9 17h18v1h-18zM5 18h3v1h-3zM9 18h18v1h-18zM5 19h3v1h-3zM9 19h18v1h-18zM5 20h3v1h-3zM9 20h4v1h-4zM23 20h4v1h-4zM5 21h3v1h-3zM9 21h4v1h-4zM14 21h8v1h-8zM23 21h4v1h-4zM5 22h3v1h-3zM9 22h4v1h-4zM23 22h4v1h-4zM5 23h3v1h-3zM9 23h4v1h-4zM14 23h5v1h-5zM23 23h4v1h-4zM5 24h8v1h-8zM23 24h4v1h-4zM5 25h22v1h-22zM5 26h22v1h-22zM6 27h20v1h-20zM4 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM10 28h1v1h-1zM12 28h1v1h-1zM14 28h1v1h-1zM16 28h1v1h-1zM18 28h1v1h-1zM20 28h1v1h-1zM22 28h1v1h-1zM24 28h1v1h-1zM26 28h1v1h-1zM5 29h1v1h-1zM7 29h1v1h-1zM9 29h1v1h-1zM11 29h1v1h-1zM13 29h1v1h-1zM15 29h1v1h-1zM17 29h1v1h-1zM19 29h1v1h-1zM21 29h1v1h-1zM23 29h1v1h-1zM25 29h1v1h-1z"/></svg>
+    <span class="brand">Inkwell</span>
+    <span class="tag">Playtest</span>
+  </div>
+
+  <header class="head">
+    <span class="kicker">Thank you for helping</span>
+    <h1>Help me test Inkwell</h1>
+    <p>Inkwell is a Mac app for playing tabletop RPGs on your own. You write what your characters do; it rolls the dice, answers your questions and keeps the story moving.</p>
+  </header>
+
+  <section>
+    <h2>What it is</h2>
+    <p>A log for your game, with everything a solo player needs beside it:</p>
+    <ul>
+      <li>dice, and an oracle for yes-or-no questions</li>
+      <li>random tables, and character sheets</li>
+      <li>guided adventures that lead you scene by scene</li>
+      <li>dungeons, hex maps and fights</li>
+    </ul>
+    <p>It plays by Cairn or D&amp;D-style (White Box) rules, in Fantasy, Western, Horror, Sci-Fi and Post-Apocalyptic settings. It never goes online: your logs are plain text files on your Mac.</p>
+    <div class="shots">
+      <figure class="shot"><img src="assets/log.png" width="2800" height="1720" alt="The log: rolls written in as you play, and a panel below saying what to do next"><figcaption>The log</figcaption></figure>
+      <div class="pair">
+        <figure class="shot"><img src="assets/dungeon.png" width="1700" height="1612" alt="A dungeon map being explored room by room" loading="lazy"><figcaption>A dungeon</figcaption></figure>
+        <figure class="shot"><img src="assets/fight.png" width="1700" height="1548" alt="A fight, turn by turn" loading="lazy"><figcaption>A fight</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Get it</h2>
+    <div class="row">
+      <a id="download" class="btn" href="#">Download Inkwell</a>
+      <span id="downloadNote" class="small">For macOS 13.3 or later.</span>
+    </div>
+    <ol>
+      <li>Unzip it and drag <b>Inkwell.app</b> into Applications.</li>
+      <li>The first time, right-click (or Control-click) it and choose <b>Open</b>, then <b>Open</b> again.</li>
+    </ol>
+    <div class="box">
+      <p class="small"><b>Why?</b> Inkwell isn't checked by Apple (that needs a paid developer account), so macOS asks once. If it only offers "Move to Bin", go to System Settings, Privacy &amp; Security, and click <b>Open Anyway</b>. Or open Terminal and type:</p>
+      <p class="small"><code>xattr -dr com.apple.quarantine /Applications/Inkwell.app</code></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What I'd like you to do</h2>
+    <p>You don't have to do all of these, but it would be nice.</p>
+    <ol class="todo">
+      <li><span><b>Do the tutorial first.</b> Five minutes in a dry Western town. It's offered on the welcome screen, and in <b>+ New</b>.</span></li>
+      <li><span><b>Play a one-shot or a campaign.</b> Press <b>+ New</b>, pick one, any genre, any rules.</span></li>
+      <li><span><b>Try a dungeon and a fight.</b> Pick <i>Dungeon crawl</i> or <i>Guided adventure</i> when you set up, and see the Combat tab.</span></li>
+      <li><span><b>Tell me what broke.</b> Anything odd, confusing or wrong.</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Send feedback</h2>
+    <div class="row">
+      <a id="feedback" class="btn" href="#" target="_blank" rel="noopener">Send feedback</a>
+      <span class="small">As often as you like. One thing at a time is best.</span>
+    </div>
+    <div class="box hard"><div>
+      <p><b>Most useful to tell me</b></p>
+      <ul class="small">
+        <li>What you were doing, and what you pressed</li>
+        <li>What happened, and what you expected</li>
+        <li>Which genre and rules (Cairn or White Box)</li>
+        <li>Where you got stuck or didn't know what to do next</li>
+        <li>What you enjoyed. That helps too.</li>
+      </ul>
+      <p class="small">A screenshot helps a lot (<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>4</kbd>). The version is in the app's menu, under About Inkwell.</p>
+    </div></div>
+  </section>
+
+  <section>
+    <h2>Known rough edges</h2>
+    <p class="small">No need to report these. I know about them:</p>
+    <ul class="small">
+      <li>Horror, Sci-Fi and Post-Apocalyptic dungeons use Fantasy's rooms and monsters for now.</li>
+      <li>In those three genres, treasure doesn't say what it's worth yet.</li>
+      <li>Towns on the hex map are only a place: there's no shop or healer there yet.</li>
+      <li>A few buttons on the guided screens have no key yet, so you need the mouse.</li>
+      <li>Dungeons are one floor only.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Credits: Inkwell uses rules from Cairn (CC BY-SA 4.0) and White Box (OGL), in its own words. Full credits are on the app's Ref tab. Heading font: Pirata One, <a href="assets/OFL.txt">SIL Open Font Licence</a>.
+  </footer>
+</main>
+
+<script>
+  // Download: a real button once DOWNLOAD_URL is set, a dashed "coming soon" one until then.
+  const dl = document.getElementById('download');
+  if (DOWNLOAD_URL) {
+    dl.href = DOWNLOAD_URL;
+  } else {
+    dl.textContent = 'Download coming soon';
+    dl.classList.add('off');
+    dl.removeAttribute('href');
+    dl.setAttribute('aria-disabled', 'true');
+    document.getElementById('downloadNote').textContent = 'Check back shortly. For macOS 13.3 or later.';
+  }
+
+  // Feedback: FEEDBACK_URL if set, else this repo's feedback form, worked out from the GitHub Pages address
+  // (name.github.io/Inkwell-Playtest/ -> github.com/name/Inkwell-Playtest/issues/new?template=feedback.yml).
+  const fb = document.getElementById('feedback');
+  let url = FEEDBACK_URL;
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
+  if (!url && m) {
+    const repo = location.pathname.split('/').filter(Boolean)[0] || 'Inkwell-Playtest';
+    url = `https://github.com/${m[1]}/${repo}/issues/new?template=feedback.yml`;
+  }
+  if (url) {
+    fb.href = url;
+  } else {
+    fb.textContent = 'Feedback link coming soon';
+    fb.classList.add('off');
+    fb.removeAttribute('href');
+    fb.setAttribute('aria-disabled', 'true');
+  }
+</script>
+</body>
+</html>

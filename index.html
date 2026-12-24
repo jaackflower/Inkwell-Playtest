@@ -4,17 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inkwell playtest</title>
-<meta name="description" content="Inkwell is a Mac app for playing solo tabletop RPGs. Help test it.">
+<meta name="description" content="Inkwell is an app for playing solo tabletop RPGs. Help me test it.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="assets/icon.png">
 <link rel="stylesheet" href="assets/blackletter.css">
 <script>
-  // ===== THE TWO LINKS TO FILL IN =====================================================================
-  // DOWNLOAD_URL: the zipped app, e.g. a GitHub Release file. Leave it empty and the page says "Download coming soon".
-  const DOWNLOAD_URL = '';
-  // FEEDBACK_URL: where "Send feedback" goes. Leave it empty and, on GitHub Pages, it opens this repo's feedback
-  // form (.github/ISSUE_TEMPLATE/feedback.yml). Put a Google Form link here to use that instead.
-  const FEEDBACK_URL = '';
+  // ===== THE LINK TO FILL IN =========================================================================
+  // FEEDBACK_URL: the feedback form (a Google Form) that "Send feedback" opens. Leave it empty and the button says
+  // "Feedback link coming soon".
+  const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScnkfIRpD47I1MbyUg08Bgid20RO2rT-fuFYgPwqMuSZH_Akw/viewform';
   // =====================================================================================================
 </script>
 <style>
@@ -59,6 +57,7 @@ li{margin:0 0 6px}
 .btn{display:inline-block;font:inherit;font-weight:700;color:var(--fg);background:var(--bg);border:3px solid var(--fg);padding:9px 16px;text-decoration:none;cursor:pointer}
 .btn:hover{background:var(--fg);color:var(--bg)}
 .btn:active{background:var(--checker);color:var(--fg)}
+.btn.big{font-size:20px;padding:14px 28px}
 .btn.off{border-style:dashed;opacity:.55;cursor:default;font-weight:400}
 .btn.off:hover{background:var(--bg);color:var(--fg)}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:4px 0 12px}
@@ -102,115 +101,85 @@ footer{padding:12px 24px;border-top:3px solid var(--fg);font-size:12px}
   </div>
 
   <header class="head">
-    <span class="kicker">Thank you for helping</span>
+    <span class="kicker">To the playtester</span>
     <h1>Help me test Inkwell</h1>
-    <p>Inkwell is a Mac app for playing tabletop RPGs on your own. You write what your characters do. It rolls the dice and answers your questions.</p>
+    <p>Whoever plays alone must also be their own referee, and the referee's chair is a busy one. Inkwell is an app made to take the tiresome half of that work off your hands. It rolls the dice and answers your questions, whilst you decide what your characters do. Before it goes out into the wider world, I am asking a few trusted players to put it through its paces.</p>
   </header>
 
   <section>
     <h2>What it is</h2>
-    <p>A log for your game, with a few tools beside it:</p>
-    <ul>
-      <li>dice, and an oracle for yes-or-no questions</li>
-      <li>random tables, and character sheets</li>
-      <li>guided adventures that lead you scene by scene</li>
-      <li>dungeons, hex maps and fights</li>
-    </ul>
-    <p>It plays by Cairn or D&amp;D-style (White Box) rules, in Fantasy, Western, Horror, Sci-Fi and Post-Apocalyptic settings. Inkwell works offline. Your logs are ordinary text files on your Mac.</p>
+    <p>At its heart lies a log, into which every roll is written as you play. Round it stand an oracle for yes-or-no questions, random tables and character sheets, dungeons that reveal themselves a room at a time, hex maps, and a Combat tab where fights are settled turn by turn. Should you prefer Inkwell to referee the whole affair, a guided adventure will roll you a goal and lead you through it day by day.</p>
+    <p>It plays by Cairn or White Box D&amp;D rules. There are tables for Fantasy, Western, Horror, Sci-Fi and Post-Apocalyptic, though Fantasy and Western are the furthest along.</p>
     <div class="shots">
-      <figure class="shot"><img src="assets/log.png" width="2800" height="1720" alt="The log: rolls written in as you play, and a panel below saying what to do next"><figcaption>The log</figcaption></figure>
+      <figure class="shot"><img src="assets/log.png" width="2800" height="1720" alt="The log, with rolls written in and the panel underneath saying what to do next"><figcaption>The log</figcaption></figure>
       <div class="pair">
-        <figure class="shot"><img src="assets/dungeon.png" width="1700" height="1612" alt="A dungeon map being explored room by room" loading="lazy"><figcaption>A dungeon</figcaption></figure>
-        <figure class="shot"><img src="assets/fight.png" width="1700" height="1548" alt="A fight, turn by turn" loading="lazy"><figcaption>A fight</figcaption></figure>
+        <figure class="shot"><img src="assets/dungeon.png" width="1700" height="1612" alt="A dungeon map, explored room by room" loading="lazy"><figcaption>A dungeon</figcaption></figure>
+        <figure class="shot"><img src="assets/fight.png" width="1700" height="1548" alt="A fight on the Combat tab" loading="lazy"><figcaption>A fight</figcaption></figure>
       </div>
     </div>
   </section>
 
   <section>
-    <h2>Get it</h2>
+    <h2>Open it</h2>
     <div class="row">
-      <a id="download" class="btn" href="#">Download Inkwell</a>
-      <span id="downloadNote" class="small">For macOS 13.3 or later.</span>
+      <a class="btn big" href="app/">Open Inkwell</a>
     </div>
-    <ol>
-      <li>Unzip it and drag <b>Inkwell.app</b> into Applications.</li>
-      <li>The first time, right-click (or Control-click) it and choose <b>Open</b>, then <b>Open</b> again.</li>
-    </ol>
-    <div class="box">
-      <p class="small"><b>Why?</b> Inkwell isn't checked by Apple (that needs a paid developer account), so macOS asks once. If it only offers "Move to Bin", go to System Settings, Privacy &amp; Security, and click <b>Open Anyway</b>. Or open Terminal and type:</p>
-      <p class="small"><code>xattr -dr com.apple.quarantine /Applications/Inkwell.app</code></p>
-    </div>
+    <p>Nothing to install.</p>
+    <p>In this test version your logs and characters are saved in the browser on this computer, so please don't clear your browser data while you're testing. Settings has an <b>Export all logs</b> button. It's worth pressing now and then, and it gives you plain text files you can import again later.</p>
   </section>
 
   <section>
     <h2>What I'd like you to do</h2>
-    <p>You don't have to do all of these, but it would be nice.</p>
+    <p>You needn't get through all of it.</p>
     <ol class="todo">
-      <li><span><b>Do the tutorial first.</b> Five minutes in a dry Western town. It's offered on the welcome screen, and in <b>+ New</b>.</span></li>
-      <li><span><b>Play a one-shot or a campaign.</b> Press <b>+ New</b>, pick one, any genre, any rules.</span></li>
-      <li><span><b>Try a dungeon and a fight.</b> Pick <i>Dungeon crawl</i> or <i>Guided adventure</i> when you set up, and see the Combat tab.</span></li>
-      <li><span><b>Tell me what broke.</b> Anything odd, confusing or wrong.</span></li>
+      <li><span><b>The tutorial first.</b> It's on the welcome screen and under <b>+ New</b>. About five minutes, in a Western town that's run out of water.</span></li>
+      <li><span><b>Then a game of your own.</b> Press <b>+ New</b> and pick a one-shot or a campaign. Any genre, either rule set.</span></li>
+      <li><span><b>A dungeon and a fight.</b> Choose <i>Dungeon crawl</i> or <i>Guided adventure</i> when you set up and you'll meet both soon enough. Fights happen on the Combat tab.</span></li>
+      <li><span><b>Anything that broke.</b> Bugs, things that confused you, anything that looked wrong.</span></li>
     </ol>
   </section>
 
   <section>
-    <h2>Send feedback</h2>
+    <h2>Sending feedback</h2>
     <div class="row">
       <a id="feedback" class="btn" href="#" target="_blank" rel="noopener">Send feedback</a>
-      <span class="small">As often as you like. One thing at a time is best.</span>
+      <span class="small">Send as many as you like. One problem per form is easiest for me to sort.</span>
     </div>
     <div class="box hard"><div>
-      <p><b>Most useful to tell me</b></p>
+      <p><b>What helps most</b></p>
       <ul class="small">
-        <li>What you were doing, and what you pressed</li>
-        <li>What happened, and what you expected</li>
-        <li>Which genre and rules (Cairn or White Box)</li>
+        <li>What you were doing and what you pressed</li>
+        <li>What happened, and what you thought would happen</li>
+        <li>Which genre and rules you were on (Cairn or White Box)</li>
         <li>Where you got stuck or didn't know what to do next</li>
-        <li>What you enjoyed. That helps too.</li>
+        <li>Bits you liked. I want to hear those too.</li>
       </ul>
-      <p class="small">A screenshot helps a lot (<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>4</kbd>). The version is in the app's menu, under About Inkwell.</p>
+      <p class="small">Screenshots are a big help. The Feedback button inside the app shows the version number, and its <b>Copy my log</b> button puts your log on the clipboard so you can paste it into the form.</p>
     </div></div>
   </section>
 
   <section>
     <h2>Known rough edges</h2>
-    <p class="small">No need to report these. I know about them:</p>
+    <p class="small">I know about these already, so no need to report them.</p>
     <ul class="small">
-      <li>Horror, Sci-Fi and Post-Apocalyptic dungeons use Fantasy's rooms and monsters for now.</li>
-      <li>In those three genres, treasure doesn't say what it's worth yet.</li>
-      <li>Towns on the hex map are only a place: there's no shop or healer there yet.</li>
-      <li>A few buttons on the guided screens have no key yet, so you need the mouse.</li>
-      <li>Dungeons are one floor only.</li>
+      <li>Horror, Sci-Fi and Post-Apocalyptic dungeons borrow Fantasy's rooms and monsters for now.</li>
+      <li>Treasure in those three genres doesn't have a value yet.</li>
+      <li>Towns on the hex map are just a name and a picture. No shop or healer yet.</li>
+      <li>Some buttons on the guided screens have no key yet, so you'll need the mouse for those.</li>
+      <li>Dungeons only have one floor.</li>
+      <li>A very long campaign could fill the browser's storage. If it does, Inkwell says so and the last change isn't kept, which is another reason to export now and then.</li>
     </ul>
   </section>
 
   <footer>
-    Credits: Inkwell uses rules from Cairn (CC BY-SA 4.0) and White Box (OGL), in its own words. Full credits are on the app's Ref tab. Heading font: Pirata One, <a href="assets/OFL.txt">SIL Open Font Licence</a>.
+    Credits: Inkwell uses rules from Cairn (CC BY-SA 4.0) and White Box (OGL), rewritten in its own words. The full list is on the Ref tab in the app. The heading font is Pirata One, under the <a href="assets/OFL.txt">SIL Open Font Licence</a>.
   </footer>
 </main>
 
 <script>
-  // Download: a real button once DOWNLOAD_URL is set, a dashed "coming soon" one until then.
-  const dl = document.getElementById('download');
-  if (DOWNLOAD_URL) {
-    dl.href = DOWNLOAD_URL;
-  } else {
-    dl.textContent = 'Download coming soon';
-    dl.classList.add('off');
-    dl.removeAttribute('href');
-    dl.setAttribute('aria-disabled', 'true');
-    document.getElementById('downloadNote').textContent = 'Check back shortly. For macOS 13.3 or later.';
-  }
-
-  // Feedback: FEEDBACK_URL if set, else this repo's feedback form, worked out from the GitHub Pages address
-  // (name.github.io/Inkwell-Playtest/ -> github.com/name/Inkwell-Playtest/issues/new?template=feedback.yml).
+  // Feedback: the form at FEEDBACK_URL, as it is
   const fb = document.getElementById('feedback');
-  let url = FEEDBACK_URL;
-  const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
-  if (!url && m) {
-    const repo = location.pathname.split('/').filter(Boolean)[0] || 'Inkwell-Playtest';
-    url = `https://github.com/${m[1]}/${repo}/issues/new?template=feedback.yml`;
-  }
+  const url = FEEDBACK_URL;
   if (url) {
     fb.href = url;
   } else {

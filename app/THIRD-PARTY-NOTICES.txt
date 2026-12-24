@@ -1,0 +1,162 @@
+INKWELL: THIRD-PARTY NOTICES
+
+Inkwell's own code, design, words and look are © 2026 Jack Flower. All rights reserved.
+
+Inkwell also uses the work of others, each under its own licence, listed below. The material adapted from
+Creative Commons BY-SA 4.0 works (src/bestiary.js's Cairn list, and the tables, rules text and Ref tab cheat
+sheet adapted from Lonelog, Cairn, Cairn 2e, the Cairn Bestiary, One Page Solo Engine and Caves & Catacombs)
+is offered under CC BY-SA 4.0, as those licences require. Licence: https://creativecommons.org/licenses/by-sa/4.0/
+
+Changed by Inkwell, for every CC BY-SA work below: adapted into the app's tables, rules text and cheat sheet,
+in Inkwell's own words, unless it says "as printed".
+
+
+Lonelog
+  © 2025–2026 Roberto Bisceglie. https://zeruhur.itch.io/lonelog
+  Licence: CC BY-SA 4.0.
+  Used for: the log format, its highlighting and the tracker. The notation cheat sheet on the Ref tab is
+  condensed and adapted from it.
+
+Cairn (first edition)
+  by Yochai Gal. https://cairnrpg.com/first-edition/
+  Licence: CC BY-SA 4.0.
+  Used for: the PC maker's character creation, and the dungeon crawl shop's equipment prices.
+
+Cairn 2e
+  by Yochai Gal. https://cairnrpg.com
+  Licence: CC BY-SA 4.0.
+  Used for: travel and its weather, the parts of the day, and a week's care for lost STR, DEX and WIL.
+
+Cairn Bestiary
+  compiled by Yochai Gal. https://cairnrpg.com/first-edition/
+  Licence: CC BY-SA 4.0.
+  Used for: the monsters in Cairn fights, as printed (the "cairn" list in bestiary.js).
+
+One Page Solo Engine
+  by Karl Hendricks. https://inflatablestudios.itch.io/
+  Licence: CC BY-SA 4.0.
+  Used for: guided adventure's session steps.
+
+Caves & Catacombs
+  by Gustavo Coelho. https://gcpcoelho.itch.io/caves-catacombs
+  Licence: CC BY-SA 4.0.
+  Used for: dungeons built a room at a time after its method.
+
+White Box: Fantastic Medieval Adventure Game
+  by Charlie Mason (Seattle Hill Games). https://www.seattlehillgames.com
+  Licence: Open Game License 1.0a. Open Game Content: the White Box monster list in bestiary.js and the White
+  Box equipment and weapon prices in the dungeon crawl's shop. The licence, with its designation of Open Game
+  Content and its copyright notices, is OGL.txt inside Inkwell.app (Contents/Resources/OGL.txt), and can be
+  read from the Ref tab.
+
+Pirata One (the title lettering)
+  Copyright (c) 2012, Rodrigo Fuenzalida, Nicolas Massi (www.taip.com.ar / abc.taip.com.ar), with Reserved
+  Font Name 'Pirata'. https://github.com/google/fonts/tree/main/ofl/pirataone
+  Licence: SIL Open Font License 1.1, in full at the end of this file and as OFL.txt inside Inkwell.app.
+  Used for: the Inkwell name and the big screen titles (a Latin subset, embedded in blackletter.css).
+
+Dice sounds
+  Clips cut from "Rolling Single and Dual 20-Sided Dice" by vartian (Freesound).
+  https://freesound.org/s/560085/
+  Licence: CC0 1.0 (public domain dedication). No credit is required; it is given anyway.
+
+Add-ons
+  Inkwell can load add-on files (.inkmod) from its Modules folder. An add-on is not part of Inkwell, and comes
+  with its own credits and licence.
+
+
+SIL OPEN FONT LICENSE (for Pirata One)
+
+Copyright (c) 2012, Rodrigo Fuenzalida, Nicolas Massi (www.taip.com.ar / abc.taip.com.ar), with Reserved Font Name 'Pirata'
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.

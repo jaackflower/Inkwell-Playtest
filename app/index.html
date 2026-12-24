@@ -3536,7 +3536,7 @@ const andList = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.leng
 function fallenStep(clock, end) {
   const pcs = delvers(), dying = pcs.filter(c => unfit(c) === 'Dying'), inside = window.Delve && Delve.active();
   // everyone dead: the death screen (showDeath) opens once; the panel keeps the way back to it and to new characters
-  if (pcs.every(c => unfit(c) === 'Dead')) { const heirs = deathHeirs(pcs), over = storyEnded(pcs); return { text: `${pcs.length === 1 ? `${pcs[0].name} is dead.` : `The party has fallen: ${andList(pcs.map(c => c.name))} are dead.`}${over ? ' The story ends here.' : ''}`, dead: pcs,
+  if (pcs.every(c => unfit(c) === 'Dead')) { const heirs = deathHeirs(pcs), over = storyEnded(pcs); const now = freshDead(pcs); return { text: `${now.length === 1 ? `${now[0].name} is dead.` : `The party has fallen: ${andList(now.map(c => c.name))} are dead.`}${over ? ' The story ends here.' : ''}`, dead: pcs,
     steps: [heirs.length ? `Play on as someone from the story (${andList(heirs.slice(0, 3).map(c => c.name))}${heirs.length > 3 ? ' or another' : ''}), or make new characters. The log keeps what happened.` : over ? 'Write how it ended, if you like. Or make new characters to carry on the story, or start a new campaign.' : 'Make new characters to carry on. The log keeps what happened.'],
     btns: [...(heirs.length ? [['death', 'Play on as someone else', true]] : []), ['dnew', 'Make new characters', !heirs.length], ...(heirs.length ? [] : [['dcamp', 'Start a new campaign'], ['death', 'How it ended']]), ...end] }; }
   const how = pcs.map(c => `${c.name} is ${unfit(c).toLowerCase()}`), steps = [], btns = [];
@@ -3629,20 +3629,38 @@ function deathLine(c, v = editor.value) {
   for (const x of v.matchAll(re)) if (!/\bdie[s]? (?:without|within)\b|takes? up the story|the story ends here/.test(x[0])) m = x;
   return m;
 }
+// How a PC died, in a sentence or two, read from this scene's lines whichever system wrote them: who or what hit them
+// (an attack, a hand-to-hand loss, a trap), how they fell (went down, critical damage, STR gone) and how it ended (in the
+// fight, of their wounds after it, no help or healer in time), then the wounds the log lists. No pattern: the old short text.
 function deathHow(c) {
   const v = editor.value, m = deathLine(c, v), n = rxEsc(c.name);
   if (!m) return '';
-  const before = v.slice(0, m.index), lineOf = re => [...before.matchAll(re)].pop();
-  const by = lineOf(new RegExp(`^d: (.+?) \\((?:PC|NPC)\\) (shoots|shot \\d+ at|attacks|hits) ${n} \\(PC\\)`, 'gm'));
-  const hurt = lineOf(new RegExp(`^=> ${n} \\(PC\\) (?:goes down|is injured|wins but is injured too): (.+)$`, 'gm'));
-  const crit = new RegExp(`^=> ${n} \\(PC\\) takes critical damage`, 'm').test(v.slice(by ? by.index : 0, m.index + m[0].length));
-  const str = new RegExp(`^=> ${n} \\(PC\\): 0 HP, and \\d+ off STR \\(0 left\\)`, 'm').test(v.slice(by ? by.index : 0, m.index + m[0].length));
-  const wound = hurt && (!by || hurt.index > by.index) ? hurt[1].replace(/\.$/, '') : crit ? 'critical damage' : str ? 'no STR left' : '';
-  const t = m[0];
-  const end = /no help comes in time/.test(t) ? 'No help came in time.' : /no healer is found in time/.test(t) ? 'No healer came in time.'
-    : /after the fight/.test(before.replace(/\n$/, '').split('\n').pop() || '') || /after the fight/.test(t) ? 'Died after the fight.' : /^=> .* is dead$/.test(t) ? 'Died in the fight.' : '';
-  const who = by ? `${/shoot|shot/.test(by[2]) ? 'Shot' : 'Hit'} by ${by[1]}${wound ? `: ${wound}` : ''}.` : wound ? `${capFirst(wound)}.` : '';
-  return [who, end].filter(Boolean).join(' ');
+  // (only this scene: what came before it did not kill them)
+  const scene = [...v.slice(0, m.index).matchAll(/^=== Session \d+|^\s*(?:T\d+-)?S\d+\b/gm)].pop();
+  const from = scene ? scene.index : 0, before = v.slice(from, m.index), upto = v.slice(from, m.index + m[0].length), t = m[0];
+  const lastOf = re => [...upto.matchAll(re)].pop(), clean = s => String(s).replace(/\s*\(HP [^)]*\)/g, '').replace(/\.$/, '');
+  const hit = lastOf(new RegExp(`^d: (.+?) \\((?:PC|NPC)\\) (shoots|shot \\d+ at|attacks|hits) ${n} \\(PC\\)`, 'gm'));
+  const mauled = lastOf(new RegExp(`^d: Hand-to-hand .*${n} \\(PC\\).* -> ([^>]+?) \\(NPC\\) wins by \\d+$`, 'gm'));
+  const trap = lastOf(new RegExp(`^@ ${n} tries to (?:get past|disarm) (.+)$`, 'gm'));
+  const by = [hit && { at: hit.index, name: hit[1], shot: /shoot|shot/.test(hit[2]) }, mauled && { at: mauled.index, name: mauled[1], shot: false },
+    trap && { at: trap.index, name: trap[1], trap: true }].filter(Boolean).sort((x, y) => y.at - x.at)[0];
+  const downM = lastOf(new RegExp(`^=> ${n} \\(PC\\) goes down: (.+)$`, 'gm')), down = downM && (!by || downM.index > by.at) ? clean(downM[1]) : '';
+  const hurtM = lastOf(new RegExp(`^=> ${n} \\(PC\\) (?:is injured|wins but is injured too): (.+)$`, 'gm')), hurt = hurtM && (!by || hurtM.index > by.at) ? clean(hurtM[1]) : '';
+  const crit = new RegExp(`^=> ${n} \\(PC\\) takes critical damage`, 'm').test(by ? upto.slice(by.at) : upto);
+  const str = new RegExp(`^=> ${n} \\(PC\\): 0 HP, and \\d+ off STR \\(0 left\\)|^=> ${n}'s STR is gone`, 'm').test(by ? upto.slice(by.at) : upto);
+  const after = new RegExp(`^d: ${n}(?: \\(PC\\))? after the fight .*-> Dead`, 'm').test(upto) || /after the fight/.test(t) || /after the fight/.test(before.replace(/\n$/, '').split('\n').pop() || '');
+  const wounds = ((t.match(/is dead: (.+)$/) || [])[1] || '').split(', ').map(clean).filter(Boolean);
+  const fell = down ? `went down (${down})` : crit ? 'took critical damage' : str ? 'lost the last of their STR' : hurt ? `was hurt (${hurt})` : '';
+  const who = by ? (by.trap ? `Caught by ${by.name}.` : `${by.shot ? 'Shot' : 'Hit'} by ${theName(by.name.replace(/ ×\d+$/, ''))}.`) : '';
+  let end = '';
+  if (/no help comes in time/.test(t)) end = `${fell ? `${capFirst(fell)}, and no` : 'No'} help came in time.`;
+  else if (/no healer is found in time/.test(t)) end = `${fell ? `${capFirst(fell)}, and no` : 'No'} healer came in time.`;
+  else if (after) end = `${fell ? `${capFirst(fell)} and died` : 'Died'} of their wounds after the fight.`;
+  else if (/^=> .* is dead(?:: .*)?$|STR is gone/.test(t)) end = `${str && !down ? 'Lost the last of their STR and died' : 'Died'} in the fight.`;
+  else if (fell) end = `${capFirst(fell)}.`;
+  // (the wounds the log lists at the end, when they say more than the one that put them down)
+  const rest = wounds.length && wounds.join(', ') !== down ? ` Wounds: ${andList(wounds)}.` : '';
+  return [who, end].filter(Boolean).join(' ') + (end ? rest : '');
 }
 // is this death new? the last death line has nothing after it but play (no new scene, no new session)
 function deathFresh(dead) {
@@ -3743,22 +3761,24 @@ const times = n => ['never', 'once', 'twice'][n] || `${n} times`;
 // "the Griffon", but a person with a sheet by their own name
 const theName = n => campChars().some(c => c.name.toLowerCase() === String(n).toLowerCase()) ? n : `the ${n}`;
 // the run, in groups, only what the log and the sheets say for certain; a row with nothing to say is left out
-function runStats(dead) {
-  const v = editor.value, a = guided() && adventure(), life = [], fight = [], luck = [], loot = [], undone = [];
+function runStats(dead, from = 0) {
+  // from: where these PCs' own time in play begins in the log (after an earlier death); stats count only from there
+  const all = editor.value, v = all.slice(from), later = from > 0, a = guided() && adventure(), life = [], fight = [], luck = [], loot = [], undone = [];
   const deadKeys = dead.map(c => c.name.toLowerCase()), first = n => String(n).split(' ')[0], cur = coin();
   // the life
   if (guided() || travelOn() || /^\[Day \d+\]/m.test(v)) life.push(['Fell on', `Day ${gameDay()}`]);
+  // (time played and sessions are kept per campaign, so a later PC's screen leaves them out rather than show the whole run)
   const played = Played.total(logCampaign() || logOneShot() || '');
-  if (played >= 60000) life.push(['Time played', fmtPlayed(played)]);
+  if (played >= 60000 && !later) life.push(['Time played', fmtPlayed(played)]);
   const sess = (v.match(/^=== Session \d+ ===/gm) || []).length;
-  if (sess) life.push(['Sessions', String(sess)]);
+  if (sess && !later) life.push(['Sessions', String(sess)]);
   const scenes = (v.match(/^\s*(?:T\d+-)?S\d+[a-z]?(?:\.\d+)?(?=\s|$)/gm) || []).length;
   if (scenes) life.push(['Scenes', String(scenes)]);
   const words = wordsWritten(v);
   if (words) life.push(['Words written', commas(words)]);
   const hexes = new Set([...v.matchAll(/\[Hex:\s*(-?\d+)\s*,\s*(-?\d+)/g)].map(m => `${m[1]},${m[2]}`)).size;
   if (hexes) life.push(['Hexes', `${hexes} explored`]);
-  let dg = '';
+  let dg = ([...all.slice(0, from).matchAll(/\[Dungeon:\s*([^|\]\n]+?)\s*(?:\||\])/g)].pop() || [])[1] || '';
   const rooms = new Set(), dungeons = new Set();
   for (const m of v.matchAll(/\[Dungeon:\s*([^|\]\n]+?)\s*(?:\||\])|\[Room:\s*(-?\d+)\s*,\s*(-?\d+)/g)) {
     if (m[1]) { dg = m[1]; dungeons.add(dg); } else rooms.add(`${dg}|${m[2]},${m[3]}`);
@@ -3805,10 +3825,10 @@ function runStats(dead) {
   const searches = [...v.matchAll(/^=> (?:Searching\b[^:\n]*|Found|The prize): (.*)$/gm)], empty = searches.filter(m => /^nothing worth taking/.test(m[1])).length;
   if (searches.length) loot.push(['Searches', `${searches.length}${empty ? `, ${empty} empty` : ''}`]);
   const lost = campChars().filter(c => c.kind === 'npc' && isDead(c) && isAlly(c)).map(c => c.name);
-  if (lost.length) loot.push([lost.length === 1 ? 'Friend lost' : 'Friends lost', andList(lost)]);
+  if (lost.length && !later) loot.push([lost.length === 1 ? 'Friend lost' : 'Friends lost', andList(lost)]);
   // left undone
   if (a && !a.over) undone.push(['Goal', `${a.goal}, Progress ${a.progress}/${a.max}, Threat ${a.threat}/6`]);
-  const threads = parseElements(v).filter(e => e.type === 'Thread' && !e.values.some(x => /^(closed|abandoned)$/i.test(x)) && !(a && !a.over && e.name === a.goal)).map(e => e.name);
+  const threads = parseElements(all).filter(e => e.type === 'Thread' && !e.values.some(x => /^(closed|abandoned)$/i.test(x)) && !(a && !a.over && e.name === a.goal)).map(e => e.name);
   if (threads.length) undone.push([threads.length === 1 ? 'Open thread' : 'Open threads', threads.join(', ')]);
   return [['The life', life], ['The fights', fight], ['The luck', luck], ['The loot', loot], ['Left undone', undone]].filter(([, r]) => r.length);
 }
@@ -3820,18 +3840,19 @@ function deathSheet(c, named) {
   const arms = listOf(f('Weapons')).join(', ');
   return `<div class="dts-row">${named ? `<b class="dts-name">${esc(c.name)}</b>` : ''}${cls ? `<span class="dts-cls">${esc(cls)}</span>` : ''}<span class="dts-nums">${nums}</span>${arms ? `<span class="dts-arms">${esc(arms)}</span>` : ''}</div>`;
 }
-function showDeath(dead = (nextStep().dead || [])) {
-  if (!dead.length) return;
-  const camp = logCampaign() || S.current, one = dead.length === 1, el = $('#death'), was = !deathUp();
-  ls.set('inkwell:deathSeen', { ...ls.get('inkwell:deathSeen', {}), [camp]: deathKey(dead) });
-  Death.file = S.current; Death.heirs = deathHeirs(dead); Death.dead = dead;
+function showDeath(every = (nextStep().dead || [])) {
+  if (!every.length) return;
+  // only those who fell since the last change of characters: an earlier death has had its screen
+  const { dead, from } = deathSince(every), camp = logCampaign() || S.current, one = dead.length === 1, el = $('#death'), was = !deathUp();
+  ls.set('inkwell:deathSeen', { ...ls.get('inkwell:deathSeen', {}), [camp]: deathKey(every) });
+  Death.file = S.current; Death.heirs = deathHeirs(every); Death.dead = every;
   hideDayScene();
   $('#dthKicker').textContent = logCampaign() || logOneShot() || '';
   $('#dthFaces').innerHTML = FACES_ON ? dead.map(c => facePic(c, one ? 96 : 72)).join('') : '';
   $('#dthWho').textContent = one ? `${dead[0].name} is dead.` : `The party has fallen: ${andList(dead.map(c => c.name))}.`;
   $('#dthHow').innerHTML = dead.map(c => [c, deathHow(c)]).filter(([, h]) => h).map(([c, h]) => `<li>${one ? '' : `<b>${esc(c.name)}</b>: `}${esc(h)}</li>`).join('');
   $('#dthSheet').innerHTML = dead.map(c => deathSheet(c, !one)).join('');
-  $('#dthStats').innerHTML = runStats(dead).map(([h, rows]) => `<section class="dtgroup${h === 'Left undone' ? ' wide' : ''}"><h3>${esc(h)}</h3><dl>${rows.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join('')}</dl></section>`).join('');
+  $('#dthStats').innerHTML = runStats(dead, from).map(([h, rows]) => `<section class="dtgroup${h === 'Left undone' ? ' wide' : ''}"><h3>${esc(h)}</h3><dl>${rows.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join('')}</dl></section>`).join('');
   const heirs = Death.heirs;
   $('#dthAsk').textContent = heirs.length ? 'Play on as someone from the story, or start again?' : 'Nobody is left to carry on. The story ends here, unless you start again.';
   const about = c => { const b = charField(c, 'About').split('\n')[0].split(',').map(s => s.trim()).filter(Boolean).slice(0, 2).join(', '); return [sideTag(c) === 'Ally' ? 'With you' : '', b].filter(Boolean).join('. '); };
@@ -3856,11 +3877,14 @@ const storyEnded = dead => /^\(note: .*the story ends here\)$/m.test(deathAfter(
 const SETTLED = /^\(note: .*new characters take up the story\)$|^\s*(?:T\d+-)?S\d+ \*[^*\n]* takes over\*/im;
 const deathSettled = dead => SETTLED.test(deathAfter(dead));
 // the dead this time: those who fell since the last change of characters (the whole party, if it fell together)
-function freshDead(dead) {
+function freshDead(dead) { return deathSince(dead).dead; }
+// the same, with where their time in play begins: the last change of characters in the log (0 when the whole run is theirs)
+function deathSince(dead) {
   const v = editor.value; let mark = -1;
   for (const m of v.matchAll(new RegExp(SETTLED.source, 'gim'))) mark = m.index;
+  if (mark < 0) return { dead, from: 0 };
   const f = dead.filter(c => { const m = deathLine(c, v); return m && m.index > mark; });
-  return f.length ? f : dead;
+  return f.length ? { dead: f, from: Math.max(0, mark) } : { dead, from: 0 };
 }
 // Nobody left to carry on, and the player leaves the screen: the story ends, in the log. A guided adventure's goal is
 // lost with them (closed, with how); other threads are left as they are. Never twice, never on an old log.

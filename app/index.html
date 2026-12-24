@@ -1013,19 +1013,28 @@ body:not(.typing) #nextBar .turn-where{border-left-style:dashed}
 .dtwho{margin:16px 24px 0;font-size:22px;font-weight:800;text-align:center}
 .dthow{margin:6px 24px 0;padding:0;list-style:none;font-size:14px;line-height:1.5;text-align:center}
 .dthow:empty{display:none}
-.dtstats{display:grid;grid-template-columns:max-content 1fr;gap:3px 16px;margin:18px 24px 0;padding:10px 0 0;border-top:2px solid var(--fg);font-size:13px}
+.dtsheet:empty{display:none}.dtsheet{margin:12px 24px 0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
+.dts-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 10px}
+.dts-name{font-weight:800}.dts-cls{font-style:italic}
+.dts-nums{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:4px 6px}
+.dts-st{padding:0 5px;border:1px solid currentColor;font-size:12px}.dts-st b{font-weight:800}
+.dts-arms{font-size:12px}
+.dtstats{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin:16px 24px 0;padding:12px 0 0;border-top:2px solid var(--fg);font-size:13px}
 .dtstats:empty{display:none}
-.dtstats dt{font-size:11px;letter-spacing:.15em;text-transform:uppercase;font-weight:700;padding-top:1px}
-.dtstats dd{margin:0}
+.dtgroup{min-width:0}.dtgroup.wide{grid-column:1/-1}
+.dtgroup h3{margin:0 0 5px;padding-bottom:3px;border-bottom:1px solid var(--fg);font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+.dtgroup dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0}
+.dtgroup dt{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;padding-top:1px}
+.dtgroup dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .dtask{margin:20px 24px 4px;font-size:18px;font-weight:800}
 .dtopts .eopt b{font-size:16px}
 .dtopts .eopt span{font-size:12px;line-height:1.4}
 .dtopts .eopt.main{border-width:3px}
 .death.dt-in .dthead{animation:dsin 1.6s ease-out both}
-.death.dt-in .dtfaces,.death.dt-in .dtwho,.death.dt-in .dthow{animation:dsin 1s ease-out .9s both}
+.death.dt-in .dtfaces,.death.dt-in .dtwho,.death.dt-in .dthow,.death.dt-in .dtsheet{animation:dsin 1s ease-out .9s both}
 .death.dt-in .dtstats,.death.dt-in .dtask,.death.dt-in .dtopts,.death.dt-in .efoot{animation:dsin 1s ease-out 1.5s both}
 @media (prefers-reduced-motion:reduce){.death.dt-in *{animation:none!important}}
-@media (max-width:600px){#dthTitle{font-size:60px}.dtwho{font-size:18px}.dtstats{grid-template-columns:1fr;gap:0}.dtstats dd{margin-bottom:5px}}
+@media (max-width:600px){#dthTitle{font-size:60px}.dtwho{font-size:18px}.dtstats{grid-template-columns:1fr}}
 /* a skill check takes the screen the same way: what you try, who tries, the roll and what's at stake; then the
    result big. A failure gets the heavy frame and the dithered band, like an attack. */
 #tkTitle{font-size:40px;line-height:1.05;margin:6px 0 0;font-weight:800;word-break:break-word}
@@ -1858,7 +1867,8 @@ Easy 0, tough +1, perilous +2.</pre>
     <div class="dtfaces" id="dthFaces"></div>
     <p class="dtwho" id="dthWho"></p>
     <ul class="dthow" id="dthHow"></ul>
-    <dl class="dtstats" id="dthStats"></dl>
+    <div class="dtsheet" id="dthSheet"></div>
+    <div class="dtstats" id="dthStats"></div>
     <p class="dtask" id="dthAsk"></p>
     <div class="eopts dtopts" id="dthOpts"></div>
     <div class="efoot"><button id="dthAside" data-key="Escape" title="Back to the log: write how it ended. This screen comes back from the panel (Esc)">Back to the log</button></div>
@@ -3661,7 +3671,9 @@ function deathCheck(dead) {
 // Sides come from who attacked whom (PCs and whoever fights for them against everyone else); a foe counts when a line
 // says they are dead, dying or go down, once however many lines say it. A group ("Bandit x3 (NPC): 2 dead, 1 dying")
 // counts its dead and dying. Allies and PCs falling are never counted.
-function killCount(v = editor.value) {
+// The fights in a log, read once for Kills and the fight numbers: each fight's lines, its two sides (keys are lower-case
+// names), the foes who fell, groups with their dead and dying, every blow that did damage, and how it ended.
+function fightRuns(v = editor.value) {
   const fights = []; let cur = [], tail = false;
   for (const l of v.split('\n')) {
     if (tail && /^(?:=> |\(note: your whole side)/.test(l)) { cur.push(l); continue; }
@@ -3670,18 +3682,33 @@ function killCount(v = editor.value) {
     if (/^=> The fight is over\b|^\(note: the fight is over\b/.test(l)) tail = true;
   }
   fights.push(cur);
-  const key = n => n.replace(/ ×\d+$/, '').toLowerCase();
-  let kills = 0;
+  const key = n => n.replace(/ ×\d+$/, '').toLowerCase(), allies = campChars().filter(c => c.kind === 'npc' && isAlly(c)).map(c => key(c.name));
+  const runs = [];
   for (const f of fights) {
-    const us = new Set(), foe = new Set(), edges = [], gone = new Set(), groups = new Map();
+    const us = new Set(), foe = new Set(), edges = [], gone = new Set(), groups = new Map(), hits = [], hp = new Map(), names = new Map();
+    let aim = null, end = '';
     for (const l of f) {
       for (const m of l.matchAll(/\((PC|NPC)\)/g)) if (m[1] === 'PC') us.add(key(l.slice(0, m.index).replace(/^(?:d|=>) /, '').split(/ (?:shoots|shot \d+ at|attacks|hits|goes|is|takes|wins) /).pop()));
-      const a = l.match(/^d: (.+?) \((PC|NPC)\) (?:shoots|shot \d+ at|attacks|hits) (.+?) \((PC|NPC)\)/);
-      if (a) { edges.push([key(a[1]), a[2], key(a[3]), a[4]]); if (a[2] === 'PC') us.add(key(a[1])); if (a[4] === 'PC') us.add(key(a[3])); }
+      const a = l.match(/^d: (.+?) \((PC|NPC)\) (?:shoots|shot \d+ at|attacks|hits) (.+?) \((PC|NPC)\)(.*)$/);
+      if (a) {
+        edges.push([key(a[1]), a[2], key(a[3]), a[4]]); if (a[2] === 'PC') us.add(key(a[1])); if (a[4] === 'PC') us.add(key(a[3]));
+        names.set(key(a[1]), a[1].replace(/ ×\d+$/, '')); names.set(key(a[3]), a[3].replace(/ ×\d+$/, ''));
+        const blow = { from: key(a[1]), to: key(a[3]), pc: a[2] === 'PC', toPC: a[4] === 'PC', weapon: ((a[5].match(/^ with (.+?)(?= \(from| \d*d\d| -> |$)/) || [])[1] || '').trim(), dmg: 0 };
+        const cairn = a[5].match(/-> (\d+) damage$/);
+        if (cairn) { blow.dmg = +cairn[1]; hits.push(blow); aim = null; } else aim = /-> Hit$/.test(a[5]) ? blow : null;
+        continue;
+      }
+      // White Box: the damage comes on its own line after the hit
+      const wd = l.match(/^d: Damage .*-> (\d+)$/);
+      if (wd && aim) { aim.dmg = +wd[1]; hits.push(aim); aim = null; continue; }
+      const left = l.match(/^=> (.+?) \(NPC\): \d+\/(\d+) HP left/);
+      if (left) hp.set(key(left[1]), +left[2]);
+      const e = l.match(/^\(note: the fight is over: (.+?)\)/);
+      if (e) end = e[1];
       const g = l.match(/^=> (.+?) ×\d+ \(NPC\): (.*)$/);
       if (g) { groups.set(key(g[1]), ((g[2].match(/(\d+) dead/) || [0, 0])[1] | 0) + ((g[2].match(/(\d+) dying/) || [0, 0])[1] | 0)); continue; }
       const d = l.match(/^=> (.+?) \(NPC\) (?:is dead|is dying|goes down:|takes critical damage and is dead)/);
-      if (d && !/ ×\d+$/.test(d[1])) gone.add(key(d[1]));
+      if (d && !/ ×\d+$/.test(d[1])) { gone.add(key(d[1])); names.set(key(d[1]), d[1]); }
     }
     for (let i = 0; i < 4; i++) for (const [x, xt, y, yt] of edges) {
       if (us.has(x) && yt === 'NPC' && !us.has(y)) foe.add(y);
@@ -3690,36 +3717,108 @@ function killCount(v = editor.value) {
       if (foe.has(y) && xt === 'NPC' && !foe.has(x)) us.add(x);
     }
     if (!us.size) continue;
-    const mine = n => us.has(n) || campChars().some(c => c.kind === 'npc' && key(c.name) === n && isAlly(c));
-    kills += [...gone].filter(n => !mine(n)).length + [...groups].filter(([n]) => !mine(n)).reduce((t, [, k]) => t + k, 0);
+    const mine = n => us.has(n) || allies.includes(n);
+    runs.push({ us, mine, hits, end, names, slain: [...gone].filter(n => !mine(n)), groups: [...groups].filter(([n]) => !mine(n)),
+      // how tough a fallen foe was: their HP when the log says it, else the damage it took to drop them
+      tough: n => hp.get(n) || hits.filter(h => h.to === n).reduce((t, h) => t + h.dmg, 0) });
   }
-  return kills;
+  return runs;
 }
-// the run in a few lines, only what the log and the sheets say for certain
+function killCount(v = editor.value) {
+  return fightRuns(v).reduce((t, f) => t + f.slain.length + f.groups.reduce((s, [, k]) => s + k, 0), 0);
+}
+// what the player wrote, roughly: actions, questions, outcomes and prose, without the dice, tags, notes, headings and
+// the lines Inkwell writes about named fighters
+function wordsWritten(v = editor.value) {
+  let n = 0;
+  for (let l of v.split('\n')) {
+    if (/^\s|^(?:d|tbl):|^->|^\[|^\(|^===|^(?:T\d+-)?S\d+\b|\((?:PC|NPC)\)|^=> (?:Searching\b|Found:|The prize:|The fight is over\b)/.test(l)) continue;
+    l = l.replace(/^(?:@|\?|=>)\s*/, '').replace(/\s*\((?:Likely|Unlikely|50\/50|Very likely|Very unlikely|Certain|Impossible)\)\s*$/i, '');
+    n += (l.match(/\S+/g) || []).length;
+  }
+  return n;
+}
+const commas = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const times = n => ['never', 'once', 'twice'][n] || `${n} times`;
+// "the Griffon", but a person with a sheet by their own name
+const theName = n => campChars().some(c => c.name.toLowerCase() === String(n).toLowerCase()) ? n : `the ${n}`;
+// the run, in groups, only what the log and the sheets say for certain; a row with nothing to say is left out
 function runStats(dead) {
-  const v = editor.value, rows = [], a = guided() && adventure();
-  if (guided() || travelOn() || /^\[Day \d+\]/m.test(v)) rows.push(['Fell on', `Day ${gameDay()}`]);
+  const v = editor.value, a = guided() && adventure(), life = [], fight = [], luck = [], loot = [], undone = [];
+  const deadKeys = dead.map(c => c.name.toLowerCase()), first = n => String(n).split(' ')[0], cur = coin();
+  // the life
+  if (guided() || travelOn() || /^\[Day \d+\]/m.test(v)) life.push(['Fell on', `Day ${gameDay()}`]);
+  const played = Played.total(logCampaign() || logOneShot() || '');
+  if (played >= 60000) life.push(['Time played', fmtPlayed(played)]);
   const sess = (v.match(/^=== Session \d+ ===/gm) || []).length;
-  if (sess) rows.push(['Sessions', String(sess)]);
-  const fights = (v.match(/^\(note: the fight is over\b|^=> The fight is over\b/gm) || []).length;
-  if (fights) rows.push(['Fights', String(fights)]);
-  if (fights || killCount(v)) rows.push(['Kills', String(killCount(v))]);
-  const rolls = (v.match(/^d: /gm) || []).length;
-  if (rolls) rows.push(['Rolls', String(rolls)]);
+  if (sess) life.push(['Sessions', String(sess)]);
+  const scenes = (v.match(/^\s*(?:T\d+-)?S\d+[a-z]?(?:\.\d+)?(?=\s|$)/gm) || []).length;
+  if (scenes) life.push(['Scenes', String(scenes)]);
+  const words = wordsWritten(v);
+  if (words) life.push(['Words written', commas(words)]);
   const hexes = new Set([...v.matchAll(/\[Hex:\s*(-?\d+)\s*,\s*(-?\d+)/g)].map(m => `${m[1]},${m[2]}`)).size;
-  if (hexes) rows.push(['Hexes', `${hexes} explored`]);
+  if (hexes) life.push(['Hexes', `${hexes} explored`]);
   let dg = '';
   const rooms = new Set(), dungeons = new Set();
   for (const m of v.matchAll(/\[Dungeon:\s*([^|\]\n]+?)\s*(?:\||\])|\[Room:\s*(-?\d+)\s*,\s*(-?\d+)/g)) {
     if (m[1]) { dg = m[1]; dungeons.add(dg); } else rooms.add(`${dg}|${m[2]},${m[3]}`);
   }
-  if (dungeons.size) rows.push(['Dungeons', `${dungeons.size}, ${plural(rooms.size, 'room')} seen`]);
+  if (dungeons.size) life.push(['Dungeons', `${dungeons.size}, ${plural(rooms.size, 'room')} seen`]);
+  // the fights
+  const runs = fightRuns(v), fights = (v.match(/^\(note: the fight is over\b|^=> The fight is over\b/gm) || []).length;
+  const won = runs.filter(f => /^(?:your side won|they ran)$/.test(f.end)).length, fled = runs.filter(f => f.end === 'you got away').length;
+  if (fights) fight.push(['Fights', [String(fights), won && `${won} won`, fled && `${fled} got away`].filter(Boolean).join(', ')]);
+  const kills = killCount(v);
+  if (fights || kills) fight.push(['Kills', String(kills)]);
+  const slain = runs.flatMap(f => f.slain.map(n => ({ name: f.names.get(n) || n, hp: f.tough(n) }))).filter(x => x.hp).sort((x, y) => y.hp - x.hp)[0];
+  if (slain) fight.push(['Toughest kill', `${slain.name}, ${slain.hp} HP`]);
+  const dealt = runs.flatMap(f => f.hits.filter(h => f.us.has(h.from) || f.mine(h.from)).map(h => ({ ...h, n: f.names })));
+  const taken = runs.flatMap(f => f.hits.filter(h => f.us.has(h.to) && !f.mine(h.from)).map(h => ({ ...h, n: f.names })));
+  const sum = l => l.reduce((t, h) => t + h.dmg, 0), top = l => [...l].sort((x, y) => y.dmg - x.dmg)[0], nm = (h, k) => h.n.get(h[k]) || h[k];
+  if (sum(dealt)) fight.push(['Damage dealt', String(sum(dealt))]);
+  if (sum(taken)) fight.push(['Damage taken', String(sum(taken))]);
+  const big = top(dealt.filter(h => h.dmg)), worst = top(taken.filter(h => h.dmg));
+  if (big) fight.push(['Biggest hit', `${big.dmg}, ${first(nm(big, 'from'))} on ${theName(nm(big, 'to'))}`]);
+  if (worst) fight.push(['Worst hit taken', `${worst.dmg}, ${theName(nm(worst, 'from'))} on ${first(nm(worst, 'to'))}`]);
+  const zero = deadKeys.reduce((t, k) => t + (v.match(new RegExp(`^=> ${rxEsc(k)} \\(PC\\)(?: is at 0 HP|: 0 HP, and)`, 'gim')) || []).length, 0);
+  if (zero) fight.push(['Dropped to 0 HP', times(zero)]);
+  const arms = new Map();
+  for (const f of runs) for (const h of f.hits) if (h.weapon && deadKeys.includes(h.from)) arms.set(h.weapon, (arms.get(h.weapon) || 0) + 1);
+  // (blows that missed count too: White Box misses carry the weapon on the attack line)
+  for (const m of v.matchAll(/^d: (.+?) \(PC\) attacks .+? \((?:PC|NPC)\) with (.+?) d20=\d+.*-> Miss$/gm)) if (deadKeys.includes(m[1].toLowerCase())) arms.set(m[2], (arms.get(m[2]) || 0) + 1);
+  const fav = [...arms].sort((x, y) => y[1] - x[1])[0];
+  if (fav) fight.push(['Favourite weapon', `${fav[0]}, ${plural(fav[1], 'blow')}`]);
+  // the luck: the PCs' own rolls (a d20 reads "d20=14", or "d20[14]+1=15" with a bonus) and the oracle's answers
+  const rolls = (v.match(/^d: /gm) || []).length;
+  if (rolls) luck.push(['Rolls', commas(rolls)]);
+  const own = v.split('\n').filter(l => /^d: /.test(l) && !/^d: .+? \(NPC\)/.test(l)), d20 = own.flatMap(l => [...l.matchAll(/\bd20(?:=(\d+)\b|\[(\d+)\])/g)].map(m => +(m[1] || m[2])));
+  if (d20.length) luck.push(['Rolled a 20', times(d20.filter(x => x === 20).length)], ['Rolled a 1', times(d20.filter(x => x === 1).length)]);
+  const pass = own.filter(l => /-> Success\b/.test(l)).length, fail = own.filter(l => /-> Fail\b/.test(l)).length;
+  if (pass + fail) luck.push(['Saves', `${pass} passed, ${fail} failed`]);
+  const yes = (v.match(/^-> Yes\b/gm) || []).length, no = (v.match(/^-> No\b/gm) || []).length;
+  if (yes + no) luck.push(['Oracle', `${yes + no} asked, ${yes} yes, ${no} no`]);
+  // the loot
   const money = dead.map(c => [c, charField(c, 'Money').trim()]).filter(([, m]) => /\d/.test(m));
-  if (money.length) rows.push(['Carried', money.map(([c, m]) => dead.length > 1 ? `${c.name} ${m}` : m).join(', ')]);
-  if (a && !a.over) rows.push(['Goal', `${a.goal}, Progress ${a.progress}/${a.max}, Threat ${a.threat}/6`]);
+  if (money.length) loot.push(['Carried', money.map(([c, m]) => dead.length > 1 ? `${first(c.name)} ${m}` : m).join(', ')]);
+  const worth = [...v.matchAll(/^\s+(?:Coins|Valuables|Magic|Rare): .*-> (\d+) (\S+)\s*$/gm)].filter(m => m[2] === cur).reduce((t, m) => t + +m[1], 0);
+  if (worth) loot.push(['Treasure found', `${commas(worth)} ${cur}`]);
+  const searches = [...v.matchAll(/^=> (?:Searching\b[^:\n]*|Found|The prize): (.*)$/gm)], empty = searches.filter(m => /^nothing worth taking/.test(m[1])).length;
+  if (searches.length) loot.push(['Searches', `${searches.length}${empty ? `, ${empty} empty` : ''}`]);
+  const lost = campChars().filter(c => c.kind === 'npc' && isDead(c) && isAlly(c)).map(c => c.name);
+  if (lost.length) loot.push([lost.length === 1 ? 'Friend lost' : 'Friends lost', andList(lost)]);
+  // left undone
+  if (a && !a.over) undone.push(['Goal', `${a.goal}, Progress ${a.progress}/${a.max}, Threat ${a.threat}/6`]);
   const threads = parseElements(v).filter(e => e.type === 'Thread' && !e.values.some(x => /^(closed|abandoned)$/i.test(x)) && !(a && !a.over && e.name === a.goal)).map(e => e.name);
-  if (threads.length) rows.push([threads.length === 1 ? 'Open thread' : 'Open threads', threads.join(', ')]);
-  return rows;
+  if (threads.length) undone.push([threads.length === 1 ? 'Open thread' : 'Open threads', threads.join(', ')]);
+  return [['The life', life], ['The fights', fight], ['The luck', luck], ['The loot', loot], ['Left undone', undone]].filter(([, r]) => r.length);
+}
+// each dead PC's sheet as it stood at the end, in the rules in use: stats, HP, armour or AC, class and level, weapons
+function deathSheet(c, named) {
+  const f = k => charField(c, k).trim(), cls = rollOver() ? [f('Class'), f('Level') && `level ${f('Level')}`].filter(Boolean).join(', ') : '';
+  const st = k => `<span class="dts-st">${esc(k)} <b>${esc(String(f(k)).replace(/\s+/g, ''))}</b></span>`;
+  const nums = [...pcStats(c).map(x => st(x.k.toUpperCase())), f('HP') ? st('HP') : '', `<span class="dts-st">${rollOver() ? 'AC' : 'Armour'} <b>${sheetArmour(c)}</b></span>`].join('');
+  const arms = listOf(f('Weapons')).join(', ');
+  return `<div class="dts-row">${named ? `<b class="dts-name">${esc(c.name)}</b>` : ''}${cls ? `<span class="dts-cls">${esc(cls)}</span>` : ''}<span class="dts-nums">${nums}</span>${arms ? `<span class="dts-arms">${esc(arms)}</span>` : ''}</div>`;
 }
 function showDeath(dead = (nextStep().dead || [])) {
   if (!dead.length) return;
@@ -3731,7 +3830,8 @@ function showDeath(dead = (nextStep().dead || [])) {
   $('#dthFaces').innerHTML = FACES_ON ? dead.map(c => facePic(c, one ? 96 : 72)).join('') : '';
   $('#dthWho').textContent = one ? `${dead[0].name} is dead.` : `The party has fallen: ${andList(dead.map(c => c.name))}.`;
   $('#dthHow').innerHTML = dead.map(c => [c, deathHow(c)]).filter(([, h]) => h).map(([c, h]) => `<li>${one ? '' : `<b>${esc(c.name)}</b>: `}${esc(h)}</li>`).join('');
-  $('#dthStats').innerHTML = runStats(dead).map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join('');
+  $('#dthSheet').innerHTML = dead.map(c => deathSheet(c, !one)).join('');
+  $('#dthStats').innerHTML = runStats(dead).map(([h, rows]) => `<section class="dtgroup${h === 'Left undone' ? ' wide' : ''}"><h3>${esc(h)}</h3><dl>${rows.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join('')}</dl></section>`).join('');
   const heirs = Death.heirs;
   $('#dthAsk').textContent = heirs.length ? 'Play on as someone from the story, or start again?' : 'Nobody is left to carry on. The story ends here, unless you start again.';
   const about = c => { const b = charField(c, 'About').split('\n')[0].split(',').map(s => s.trim()).filter(Boolean).slice(0, 2).join(', '); return [sideTag(c) === 'Ally' ? 'With you' : '', b].filter(Boolean).join('. '); };

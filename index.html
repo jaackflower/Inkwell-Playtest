@@ -79,6 +79,14 @@ code,kbd{font:inherit;border:1px solid var(--fg);padding:0 4px;font-size:13px;wo
 .shot figcaption{border-top:2px solid var(--fg);padding:4px 10px;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 
+details.fixed{border:1px dashed var(--fg);padding:0 14px}
+details.fixed summary{cursor:pointer;font:400 24px/1.1 var(--black);padding:12px 0}
+details.fixed[open] summary{border-bottom:1px dashed var(--fg);margin-bottom:10px}
+details.fixed h3{font:700 13px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;margin:14px 0 8px}
+details.fixed ul{list-style:none;padding:0;margin:0 0 14px}
+details.fixed li{padding:8px 2px;border-bottom:1px dashed var(--fg);margin:0}
+details.fixed li:last-child{border-bottom:0}
+details.fixed li span{display:block;margin-top:4px}
 footer{padding:12px 24px;border-top:3px solid var(--fg);font-size:12px}
 
 @media (max-width:600px){
@@ -172,6 +180,22 @@ footer{padding:12px 24px;border-top:3px solid var(--fg);font-size:12px}
     </ul>
   </section>
 
+  <section>
+    <details class="fixed">
+      <summary>Fixed since playtesting began</summary>
+      <p class="small">Thank you to everyone who sent notes. These are the problems you found that are now fixed.</p>
+      <h3>27 Dec 2026</h3>
+      <ul class="small">
+        <li>The tutorial moved on while you were still typing. It now waits for Enter.<span>Check it yourself: Press Try the tutorial, then Start the first scene. Click in the log and type @ Joe. Stop for a second without pressing Enter. The panel stays on step 2.</span></li>
+        <li>The welcome box did not stop clicks reaching the page behind it, so the tabs seemed dead. The page behind is now dimmed, and the box says how to close it.<span>Check it yourself: Open the app in a fresh browser. Click the Characters tab above the log. Nothing changes, and the box tells you to press Skip.</span></li>
+        <li>A new game started with Joe Westwood from the tutorial already in the party, and you could not take him out. New games now start with an empty party, and each character can be removed.<span>Check it yourself: Start the tutorial and do not finish it. Press + New, pick One-shot, press Next, name it and press Create. The Characters step is empty. Add someone, and a remove button is beside them.</span></li>
+        <li>The number at the bottom right looked like a broken scene counter. It is the tension clock, and it is now labelled Tension. The scene count is at the bottom left.<span>Check it yourself: Start the tutorial and press Start the first scene. Look at the bottom right of the bar under the log. The word Tension is over the number.</span></li>
+        <li>Time could pass while a character was dying, and a rest healed them. Now nothing passes until you press Tend or No help comes, and a rest no longer heals the dying.<span>Check it yourself: Start a campaign with two random characters. Set the first one's Status to Dying and HP to 0. Under Skip ahead on the Story tab, press + Week. No week is written, and the panel says to tend them first.</span></li>
+        <li>The Ref tab was a long wall of text with no introduction. It now starts with a short line saying what it is for, and its sections fold shut.<span>Check it yourself: Open the Ref tab in the side panel. Read the first line. Press a section heading to open or close it.</span></li>
+        <li>Look for a healer was an even chance. It now rolls a d10, and 7 or more finds someone. A new table, Healer Found, says who turns up and what they want. The app reminds you of the price, and you settle it by hand.<span>Check it yourself: Set a character to Dying with HP 0. Press Look for a healer. The log shows the d10. On 7 or more, it also shows a Healer Found line and a reminder of what they want.</span></li>
+      </ul>
+    </details>
+  </section>
   <footer>
     Credits: Inkwell uses rules from Cairn (CC BY-SA 4.0) and White Box (OGL), rewritten in its own words. The full list is on the Ref tab in the app. The heading font is Pirata One, under the <a href="assets/OFL.txt">SIL Open Font Licence</a>.
   </footer>

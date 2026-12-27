@@ -82,7 +82,7 @@ body .cround h2{font-size:26px;line-height:1.1}
 /* the table, stat and symbol menus and the last roll are for focus mode: otherwise the tables, the party,
    the toolbar and the roll history are in sight */
 body:not(.play) .pb-focus{display:none}
-body.guided #pbTDown,body.guided #pbTension,body.guided #pbTUp{display:none}
+body.guided .pb-tens,body.guided #pbTLbl,body.guided #pbTDown,body.guided #pbTension,body.guided #pbTUp{display:none}
 body.play .app{--files-w:0px;--side-w:0px}
 body.play .files,body.play .side,body.play .views,body.play .toolbar,body.play #btnSide,body.play #btnFiles{display:none}
 .playbar span{display:flex;gap:3px}
@@ -119,6 +119,9 @@ body.play .files,body.play .side,body.play .views,body.play .toolbar,body.play #
 #tmList button.sym b{margin:0}
 #tmList button:first-of-type.on,#tmList button.on{background:var(--fg);color:var(--bg)}
 .pb-scene b{min-width:1.6em;text-align:center;align-self:center}
+/* the word Tension sits over its − number + so the bar is no wider */
+.playbar .pb-tens{display:inline-grid;grid-template-columns:auto auto auto;gap:0 3px;align-items:center}
+.pb-tens small{grid-column:1/-1;justify-self:center;font-size:9px;line-height:1;opacity:.7;margin:0 0 1px;letter-spacing:.06em;text-transform:uppercase}
 .pb-last{flex:1 1 0;min-width:0;padding-left:12px;text-align:right;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #btnPlay[aria-pressed=true]{background:var(--fg);color:var(--bg)}
 .app.no-side{--side-w:0px}
@@ -190,6 +193,8 @@ a.fb-go[aria-disabled=true]{border-style:dashed;opacity:.5;pointer-events:none}
 .pop[hidden]{display:none}
 .dlg{width:340px;padding:16px;background:var(--bg);color:var(--fg);border:2px solid var(--fg);box-shadow:6px 6px 0 var(--fg)}
 .dlg::backdrop{background:transparent}
+/* the welcome box must be dealt with first: the page behind it is dithered, and Skip (or Escape) is how out */
+#welcomeDlg::backdrop{background:var(--dither)}
 .dlg h3{margin:0 0 12px;font-size:11px;letter-spacing:.15em;text-transform:uppercase}
 #campPage{font-weight:400}
 .dlg label{display:block;margin:0 0 10px}
@@ -771,6 +776,7 @@ a.fb-go[aria-disabled=true]{border-style:dashed;opacity:.5;pointer-events:none}
 label.chk:has(input:disabled){opacity:.55}
 .su-pc{display:flex;gap:8px;align-items:baseline;border-bottom:1px dashed var(--fg);padding:5px 0;font-size:13px}
 .su-pc small{opacity:.7;font-size:11px}
+.su-pc .su-rm{margin-left:auto;align-self:center;font-size:11px;padding:1px 6px}
 .su-pc .face-pic{align-self:center}
 .su-count{display:flex;align-items:center;gap:6px;margin:4px 0 8px;font-size:13px}
 .su-count button{width:auto;margin:0;padding:0 8px}
@@ -1364,6 +1370,7 @@ p.st-part.st-note{margin:0;padding-top:14px}
       <button type="button" class="wpick" data-w="own-days"><b>Yes, keep the days</b><span>Morning, afternoon and night, with weather and food. Use Inkwell's travel and encounters, or your book's.</span></button>
       <button type="button" class="wpick" data-w="own-plain"><b>No, just the notebook</b><span>Dice, the oracle and your log. You keep track of time yourself.</span></button>
     </section>
+    <p class="hint">Inkwell waits behind this box. Press Skip to close it and use the rest.</p>
     <div class="dlg-act"><button value="cancel" formnovalidate id="wSkip" data-key="Escape">Skip</button><button type="button" id="wBack">Back</button><button type="button" class="big" id="wNext" data-key="Enter">Next</button></div>
   </form>
 </dialog>
@@ -1610,7 +1617,7 @@ p.st-part.st-note{margin:0;padding-top:14px}
       <span class="sep"></span>
       <span class="pb-oracle" title="Ask the oracle"><input id="pbAsk" placeholder="Question…" title="Type a yes-or-no question, pick the odds, then Ask (or Return). ⌘E opens a bigger box." autocomplete="off"><span id="pbOddsBox" title="How likely is a yes? Very likely rolls 3d6 and keeps the highest; Likely 2d6; 50/50 one d6"></span><input type="hidden" id="pbOdds" value="50" aria-label="Odds"><button id="pbAskBtn" title="Ask the oracle">Ask</button></span>
       <span class="sep"></span>
-      <span class="pb-scene"><button id="pbScene" title="Next scene: the scene line and a scene check (⌘⇧E)">Scene</button><button id="pbTDown" title="Things went well">−</button><b id="pbTension" title="Tension">1</b><button id="pbTUp" title="Things went badly">+</button></span>
+      <span class="pb-scene"><button id="pbScene" title="Next scene: the scene line and a scene check (⌘⇧E)">Scene</button><span class="pb-tens"><small id="pbTLbl" title="Tension: how tense the story is. The scene count is bottom left.">Tension</small><button id="pbTDown" title="Things went well">−</button><b id="pbTension" title="Tension">1</b><button id="pbTUp" title="Things went badly">+</button></span></span>
       <span class="sep pb-focus"></span>
       <span class="pb-more pb-focus"><button id="pbTables" title="Pick a table to roll">Tables ▴</button><button id="pbStats" title="Roll a PC's stat, the campaign's way">PC stats ▴</button><button id="pbNotes" title="Lonelog symbols: click one to add it">Lonelog ▴</button></span>
       <span class="pb-last pb-focus" id="pbLast"></span>
@@ -1645,19 +1652,25 @@ p.st-part.st-note{margin:0;padding-top:14px}
       <!-- REFERENCE -->
       <section class="panel ref" data-panel="ref" hidden>
         <button id="refWelcome" class="pcwide" title="The welcome and the three ways to play">Show the welcome again</button>
-        <h3>Core</h3>
+        <p class="hint">Quick reminder of the log symbols. You don't need to learn these; the buttons do the same.</p>
+        <details class="fold" open>
+          <summary>Core</summary>
 <pre>@ action          @(Name) other actor
 ? question (Likely)
 d: Label d6=5 vs TN 4 -> Success
+=> consequence
 tbl: Loot d100=42 -> A broken sword
--> Yes, but... (d6=4)
-=> consequence</pre>
-        <h3>Answer codes</h3>
+-> Yes, but... (d6=4)</pre>
+        </details>
+        <details class="fold">
+          <summary>Answer codes</summary>
 <pre>Y  Yes        N  No
 Ya Yes, and   Na No, and
 Yb Yes, but   Nb No, but
 Yx Exc. yes   Nx Exc. no</pre>
-        <h3>Tags</h3>
+        </details>
+        <details class="fold">
+          <summary>Tags</summary>
 <pre>[PC:Alex|HP 8]   [N:Jonah|friendly]
 [L:Lighthouse|ruined]
 [Thread:Escape|Open>Closed]
@@ -1666,7 +1679,9 @@ Close on the Tracker adds
 [E:Bridge Collapse]   [#N:Jonah] ref
 value  -value  old>new  cat:value
 HP 6 sets · HP-2 adjusts · ×4 count</pre>
-        <h3>Progress</h3>
+        </details>
+        <details class="fold">
+          <summary>Progress</summary>
 <pre>[Clock:Alert 2/6]   threat, fills up
 [Track:Escape 3/8]  goal, fills up
 [Timer:Dawn 3]      counts down
@@ -1677,22 +1692,30 @@ HP 6 sets · HP-2 adjusts · ×4 count</pre>
 counts day timers down; a scene check
 counts the rest.
 Roll Deadline to start one.</pre>
-        <h3>Structure</h3>
+        </details>
+        <details class="fold">
+          <summary>Structure</summary>
 <pre>=== Session 1 ===
 S1 *Place, time*   S5a flashback
 S7.1 montage       T2-S1 storyline</pre>
-        <h3>Narrative &amp; meta</h3>
+        </details>
+        <details class="fold">
+          <summary>Narrative &amp; meta</summary>
 <pre>N (Guard): "Who's there?"
 PC: "Stay calm..."
 \---  found document  ---\
 (note: …) (interp: …) (retcon: …)
 (todo: …) (reflection: …)</pre>
-        <h3>Dice expressions</h3>
+        </details>
+        <details class="fold">
+          <summary>Dice expressions</summary>
 <pre>2d6+1   d%   4dF+2
 4d6dl1  drop lowest
 2d20kh  keep highest (kl lowest)
 d6!     exploding</pre>
-        <h3>Guided play</h3>
+        </details>
+        <details class="fold">
+          <summary>Guided play</summary>
 <pre>Turn on in the campaign settings
 (click the campaign name above
 the log): Guided adventure, Travel
@@ -1815,7 +1838,9 @@ Set out: watches = path + distance
 + terrain. Road 0, trail +1, wilds
 +2. Short +1, medium +2, long +3.
 Easy 0, tough +1, perilous +2.</pre>
-        <h3>Credits</h3>
+        </details>
+        <details class="fold">
+          <summary>Credits</summary>
         <p class="credit"><a href="https://cairnrpg.com/first-edition/" target="_blank"><b>Cairn</b></a> (first edition) by Yochai Gal, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. The PC maker follows its character creation, and the dungeon crawl's shop its equipment prices, in Inkwell's own words, shared under the same license.</p>
         <p class="credit"><a href="https://cairnrpg.com/first-edition/" target="_blank"><b>Cairn Bestiary</b></a> compiled by Yochai Gal, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. Its creatures are the monsters in Cairn fights, as printed.</p>
         <p class="credit"><b>White Box: Fantastic Medieval Adventure Game</b> by Charlie Mason (<a href="https://www.seattlehillgames.com" target="_blank">Seattle Hill Games</a>). Its monsters are the monsters in White Box fights, its equipment prices are the dungeon crawl's shop, and its chance of finding a secret door is how anyone looks for a hidden way in a dungeon: Open Game Content under the Open Game License 1.0a. <button type="button" id="oglBtn">Read the licence</button></p>
@@ -1825,6 +1850,7 @@ Easy 0, tough +1, perilous +2.</pre>
         <p class="credit"><a href="https://github.com/google/fonts/tree/main/ofl/pirataone" target="_blank"><b>Pirata One</b></a> by Rodrigo Fuenzalida and Nicolas Massi, licensed under the <a href="https://openfontlicense.org" target="_blank">SIL Open Font Licence 1.1</a>. It sets the Inkwell name and the big screen titles.</p>
         <p class="credit"><a href="https://freesound.org/s/560085/" target="_blank"><b>Rolling Single and Dual 20-Sided Dice</b></a> by vartian (Freesound), licensed under <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank">CC0</a>. The dice sounds are clips cut from it.</p>
         <p class="credit"><a href="https://zeruhur.itch.io/lonelog" target="_blank"><b>Lonelog</b></a> © 2025–2026 Roberto Bisceglie, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. Inkwell's log format, highlighting and tracker are built on it. The notation cheat sheet on this tab is condensed and adapted from Lonelog, and is shared under the same license.</p>
+        </details>
       </section>
     </div>
     <div class="hist">
@@ -2298,7 +2324,7 @@ $('#campDlg form').addEventListener('submit', async e => {
 [Tone]
 [Notes]
 
-`).then(() => openSetup(2));
+`).then(() => openSetup(2, false, true));
   await createFile(name,
 `=== Campaign Log: ${t} ===
 [Title]        ${t}
@@ -2317,7 +2343,7 @@ $('#campDlg form').addEventListener('submit', async e => {
 [Notes]
 
 `);
-  openSetup(2);
+  openSetup(2, false, true);
 });
 
 $('#fileTitle').onclick = async () => {
@@ -3069,8 +3095,15 @@ function paintDay() {
   $('#cntDay').hidden = !clock && !next && !/^\[Day \d+\]/m.test(editor.value);
   $('#cntDay').innerHTML = `${st ? TOD_ICONS[st.part] : ''}Day ${st ? st.day : day}${st ? ' ' + WATCHES[st.part] : ''}${next ? ` · ${esc(next.name)}: ${daysLeft(next.cur)}` : ''}`;
 }
+// Time can't pass while anyone is dying: untended they die within the hour (Cairn 1e p.13, 2e p.65). Every way of moving
+// time on asks this first and stops with the reason; Tend or No help comes is what ends it. '' when nobody is dying.
+function timeBlock() {
+  const dying = [...new Set([...campPCs(), ...restCrew(), ...dyingCrew()])].filter(c => unfit(c) === 'Dying');
+  return dying.length ? `${andList(dying.map(c => c.name))} ${dying.length === 1 ? 'is' : 'are'} dying. Tend them or press No help comes first.` : '';
+}
 function passTime(days, what) {
   if (!S.current) return;
+  const why = timeBlock(); if (why) return setStatus(why);
   insert(`(note: ${what} passes)\n[Day ${gameDay() + days}]${tickTimers(days)}\n\n${CARET}`);
   $('#pbLast').textContent = `${what} passes`;
 }
@@ -3078,7 +3111,9 @@ function passTime(days, what) {
 // After New campaign (name and genre): your PCs, how you'll play, then the first session. Any step can be left
 // for later; the Next strip above the log picks up from wherever you are.
 const campName = () => logCampaign() || (logOneShot() ? currentCampaign() : '');
-const campChars = () => { const camp = campName(); return S.chars.filter(c => (c.campaign || '') === camp); };
+// the tutorial's Joe has no campaign, so he is left out of every other game: he is only in the tutorial's party
+const tutOnly = c => c.kind === 'pc' && c.name === TUT.pc && !c.campaign && !tutorialOn() && !(editor.value.match(/^\[PCs\][ \t]*(.*)$/m) || [])[1]?.includes(TUT.pc); // (kept in the one-shot the tutorial became, where he is on [PCs])
+const campChars = () => { const camp = campName(); return S.chars.filter(c => (c.campaign || '') === camp && !tutOnly(c)); };
 const campPCs = () => campChars().filter(c => c.kind === 'pc');
 // Who went into the dungeon you're in: the names on its [Party:...] tag, PCs and NPCs alike. Anywhere else (or a
 // dungeon from before parties were written down) it's the campaign's PCs.
@@ -3106,8 +3141,9 @@ const whoTag = c => `${c.name} (${c.kind === 'pc' ? 'PC' : 'NPC'})`;
 // Already playing: a session (or, in a one-shot, a scene) is under way, so the setup only changes things
 const playing = () => logOneShot() ? /^\s*(?:T\d+-)?S\d+/m.test(editor.value) : /^=== Session \d+ ===/m.test(editor.value);
 // only: just this step (making a PC mid-game), then back to playing
-function openSetup(step, only = false) {
+function openSetup(step, only = false, fresh = false) {
   if (!S.current || !(logCampaign() || logOneShot())) return;
+  S.suOld = fresh ? new Set(campChars().map(c => c.file)) : null; // a new game starts with an empty party: sheets that were already there are not in it
   S.suOnly = only; S.suDrafts = null; S.suCount = 3; S.suParty = false; S.suName = '';
   $('#suTitle').textContent = logCampaign() || `One-shot: ${logOneShot()}`;
   $$('#setupDlg [data-su]').forEach(c => { c.checked = hasModule(c.dataset.su.toLowerCase()); });
@@ -3166,13 +3202,14 @@ function showSetupStep(step) {
 const suCrawl = () => $('#setupDlg [data-su="Crawl"]').checked;
 const suBand = () => suCrawl() || !!S.suParty;
 // who is in the party being made: in a crawl anyone fit to go (hirelings too), otherwise the PCs
-const suHave = () => suCrawl() ? campChars().filter(canGo) : campPCs().filter(canGo);
+const suChars = () => campChars().filter(c => !(S.suOld && S.suOld.has(c.file)));
+const suHave = () => suCrawl() ? suChars().filter(canGo) : suChars().filter(c => c.kind === 'pc' && canGo(c));
 function paintSetupPCs() {
-  const crawl = suCrawl(), band = suBand(), pcs = crawl ? campChars().filter(canGo) : campPCs();
+  const crawl = suCrawl(), band = suBand(), pcs = crawl ? suChars().filter(canGo) : suChars().filter(c => c.kind === 'pc');
   $('#suHint').textContent = crawl ? 'Make your party. A dungeon crawl is deadly, so nobody goes down alone: two to five, PCs or hirelings.'
     : band ? 'Make your party: two to five who play together. You can change them any time on the Characters tab.'
     : 'Who are you playing? Make one or more PCs. You can change them any time on the Characters tab.';
-  $('#suPCs').innerHTML = pcs.length ? pcs.map(c => `<div class="su-pc">${facePic(c, 24)}<b>${esc(c.name)}</b>${crawl ? `<small class="ckind">${c.kind === 'pc' ? 'PC' : 'Ally'}</small>` : ''}<small>${esc(pcStats(c).map(f => `${f.k} ${f.v}`).concat(charField(c, 'HP') ? ['HP ' + charField(c, 'HP')] : []).join(' · '))}</small></div>`).join('')
+  $('#suPCs').innerHTML = pcs.length ? pcs.map(c => `<div class="su-pc">${facePic(c, 24)}<b>${esc(c.name)}</b>${crawl ? `<small class="ckind">${c.kind === 'pc' ? 'PC' : 'Ally'}</small>` : ''}<small>${esc(pcStats(c).map(f => `${f.k} ${f.v}`).concat(charField(c, 'HP') ? ['HP ' + charField(c, 'HP')] : []).join(' · '))}</small><button type="button" class="su-rm" data-surm="${attr(c.file)}" title="Take ${attr(c.name)} out of the party and delete the sheet">Remove</button></div>`).join('')
     : band ? '' : '<p class="empty">No PCs yet.</p>';
   $('#suBand').hidden = band;
   paintPartyMaker(band);
@@ -3285,6 +3322,16 @@ async function setupPC(kind) {
   else openPCMaker(() => { more(); done(); });
 }
 $('#suRand').onclick = () => setupPC('random');
+// Remove: the sheet is deleted, as from the Characters tab
+$('#suPCs').addEventListener('click', async e => {
+  const b = e.target.closest('[data-surm]'), c = b && S.chars.find(o => o.file === b.dataset.surm);
+  if (!c) return;
+  clearTimeout(c.timer); await c.queue;
+  try { await Chars.remove(c.file); } catch (err) { return alert(err.message); }
+  S.chars = S.chars.filter(o => o !== c);
+  dropFromParties(c);
+  S.castOpen = null; renderCast(); renderParty(); paintSetupPCs(); paintNext();
+});
 // "+ Make a party": the step becomes the party maker; a party is more than one, so Solo goes off
 $('#suBand').onclick = () => {
   S.suParty = true; S.suDrafts = null; S.suCount = Math.min(5, Math.max(3, suHave().length));
@@ -3333,7 +3380,7 @@ async function setupNext(step) {
   if (step === 2) {
     if (suCrawl() ? (S.suDrafts || []).length : S.suParty) { if (paintDupes()) return; await makeParty(); }
     // the PCs go in the header's [PCs] line
-    const names = campPCs().map(c => c.name).join(', ');
+    const names = (S.suOld ? suChars().filter(c => c.kind === 'pc') : campPCs()).map(c => c.name).join(', ');
     if (names) { editor.value = editor.value.replace(/^(\[PCs\])[ \t]*.*$/m, (all, k) => `${k}          ${names}`); onEdit(); }
   }
   if (step === 3) {
@@ -3546,7 +3593,7 @@ function fallenStep(clock, end) {
     if (can.length < dying.length) steps.push(`No bandage, healer or spell for ${andList(dying.filter(c => !can.includes(c)).map(c => c.name))}: nobody can tend them.`);
     // out of a dungeon, the Wounded can still go for help
     const seek = !inside && pcs.some(c => unfit(c) === 'Wounded');
-    steps.push(seek ? 'Or look for a healer nearby. No help? Then the dying die.' : 'No way to help? Then the dying die.');
+    steps.push(seek ? 'Or look for a healer nearby: a d10, 7 or more finds one. No help? Then the dying die.' : 'No way to help? Then the dying die.');
     btns.push(...can.map(c => [`tend|${c.file}`, `Tend ${c.name}`, true]), ...(seek ? [['healer', 'Look for a healer', !can.length]] : []), ['nohelp', 'No help comes', !can.length && !seek]);
   }
   const night = clock && nextStage().part === 2;
@@ -3565,7 +3612,7 @@ function dyingFirst(n) {
   if (!dying.length || crew.every(c => unfit(c))) return n;
   const inside = window.Delve && Delve.active();
   const can = dying.filter(canTend), cant = dying.filter(c => !can.includes(c));
-  const line = `${andList(dying.map(c => c.name))} ${dying.length === 1 ? 'is' : 'are'} dying. ${can.length ? `Tend ${andList(can.map(c => c.name))}: a bandage, a healer or a spell saves them, no roll.` : ''}${cant.length ? ` No bandage, healer or spell for ${andList(cant.map(c => c.name))}.` : ''} ${inside ? 'Or carry them out to find a healer.' : 'Or look for a healer nearby.'} Without help, they die.`.replace(/\s+/g, ' ');
+  const line = `${andList(dying.map(c => c.name))} ${dying.length === 1 ? 'is' : 'are'} dying. ${can.length ? `Tend ${andList(can.map(c => c.name))}: a bandage, a healer or a spell saves them, no roll.` : ''}${cant.length ? ` No bandage, healer or spell for ${andList(cant.map(c => c.name))}.` : ''} ${inside ? 'Or carry them out to find a healer.' : 'Or look for a healer nearby (a d10: 7 or more finds one).'} Without help, they die.`.replace(/\s+/g, ' ');
   const seek = inside ? ['dv|out|healer', 'Carry them out to find a healer', !can.length] : ['healer', 'Look for a healer', !can.length];
   // (a panel that already offers Tend or No help comes, as nobody-can-go-on does, keeps them once)
   const first = [...can.map(c => [`tend|${c.file}`, `Tend ${c.name}`, true]), seek, ['nohelp', 'No help comes']];
@@ -3574,15 +3621,44 @@ function dyingFirst(n) {
 // Who the dying are among: in a dungeon, those who went in; anywhere else the PCs and the NPCs who travel with them
 // (so a friend carried out of a dungeon is still on the panel once outside)
 const dyingCrew = () => window.Delve && Delve.active() ? delvers() : restCrew();
-// Out of the dungeon, is a healer near enough in time? The world's question, so Inkwell's own d6 at 50/50: a yes and a
-// healer tends them (aid stabilises, as Cairn has it: 1 HP, Wounded until they make camp); a no and they die.
+// Out of the dungeon, is a healer near enough in time? The world's question, Inkwell's own d10: 7 or more (4 in 10) and
+// someone is found, a d8 on Healer Found says who and what they want; 6 or less and the dying die. A find tends them
+// (aid stabilises, as Cairn has it: 1 HP, Wounded until they make camp). The price is only a reminder: the player settles it.
+const HEALER_FIND = 7;
+// what the price reminds the player to do: coin gets the sheet's money checked, the rest a plain line
+function healerPrice(text) {
+  const m = text.match(/\bwants (\d+) (?:gp|dollars|in money)\b/i);
+  if (m) {
+    const pcs = restCrew().filter(c => c.kind === 'pc'), cost = +m[1];
+    return pcs.map(c => `${pcs.length > 1 ? `${c.name}: ` : ''}${purse(c) >= cost ? `Pay ${cost} ${coin()} when you can. You have ${purse(c)} ${coin()}.`
+      : `Price: ${cost} ${coin()}. You have ${purse(c)} ${coin()}, so you can't pay in full: settle it another way.`}`);
+  }
+  if (/\bfavour\b/i.test(text)) return ['You owe them a favour. Write it in the log.'];
+  if (/\bsecret\b/i.test(text)) return ['Say the secret out loud. Write it in the log.'];
+  if (/\bshare\b/i.test(text)) return ['You owe them a share. Write it in the log.'];
+  if (/\bpacks\b/i.test(text)) return ['They pick one thing from your packs. Take it off the sheet.'];
+  if (/\bration\b/i.test(text)) return ['Give them a ration and a night of company. Take the ration off the sheet.'];
+  if (/\bsomeone will hear\b/i.test(text)) return ['Someone will hear where you are. Write it in the log.'];
+  return [];
+}
 async function healerHunt() {
   const dying = dyingCrew().filter(c => unfit(c) === 'Dying');
   if (!dying.length) return;
-  const r = computeOracle(50), yes = r.big >= 4, who = andList(dying.map(c => c.name)), one = dying.length === 1;
-  await throwDice({ title: 'A healer near?', dice: r.dice, big: r.ans, line: r.line });
+  const d10 = await myDice('A healer near?', () => rnd(10));
+  if (d10 == null) return;
+  const yes = d10 >= HEALER_FIND, who = andList(dying.map(c => c.name)), one = dying.length === 1;
+  await throwDice({ title: 'A healer near?', dice: [{ s: 10, v: d10 }], big: yes ? 'Yes' : 'No', line: `-> ${yes ? 'Yes' : 'No'} (d10=${d10})` });
+  let found = '';
+  if (yes) {
+    const t = findTable('Healer Found'), r = t && await myDice('Who comes?', () => rollLine(t));
+    if (t && !r) return;
+    if (r) {
+      await throwDice({ title: 'Who comes?', dice: r.dice, line: r.line });
+      found = `${r.line}\n${healerPrice(r.text).map(l => l + '\n').join('')}`;
+    }
+  }
   dying.forEach(c => yes ? tended(c) : setCharStatus(c, 'Dead'));
-  writeStep(`? Is a healer near enough, in time? (50/50)\n${r.line}\n`
+  writeStep(`? Is a healer near enough, in time? (4 in 10)\n-> ${yes ? 'Yes' : 'No'} (d10=${d10})\n${found}`
     + (yes ? `(note: a healer is found in time: ${who} ${one ? 'is' : 'are'} back on 1 HP, but Wounded until they make camp)`
       : `(note: no healer is found in time: ${who} ${one ? 'dies' : 'die'})`), false);
   renderParty(); paintNext();
@@ -3983,6 +4059,7 @@ const NEXT_DO = {
   crawlrest: () => {
     const need = campNeeds(), care = careNeeds();
     if (!need.hurt.length && !need.tired.length) return setStatus('Nobody needs rest.');
+    if (timeBlock()) return setStatus(timeBlock());
     if (!campState().need) return setStatus('You have made camp already. Rest a week to mend more.');
     const tired = need.tired.length > 0;
     const got = healCrew('night');
@@ -4026,7 +4103,7 @@ NEXT_DO.dnew = deathNew; NEXT_DO.dcamp = deathCamp;
 // follows the thread upstream. Eight beats, each one thing to do, in order: start a scene, write an action, ask the
 // oracle, roll on a table, the next scene, a save, a d6, close the thread. Which beat you're on is read from the log
 // (the [Tutorial] header line turns it on), so writing anything else never moves it on or off course: the panel keeps
-// asking for the same step. Each beat's button does the step for you. Leaving drops the header line, and the log
+// asking for the same step. A step counts once its line is finished with Enter. Most beats' buttons do the step for you; writing the action is typed. Leaving drops the header line, and the log
 // carries on as a plain one-shot. The rules (Cairn or D&D) come from Settings, like a new campaign's.
 const TUT = { file: 'Tutorial - Bitter Springs.txt', pc: 'Joe Westwood', thread: 'Find who fouled the creek' };
 const tutorialOn = () => !!S.current && !!logOneShot() && /^\[Tutorial\]/m.test(editor.value);
@@ -4078,9 +4155,10 @@ function tutState() {
   const v = editor.value, sv = v.match(/^d: Joe Westwood \(PC\) DEX save [^\n]*-> (Success|Fail)/m);
   const ans = v.match(/^-> ((?:Yes|No)[^(\n]*?)\s*\(/m), npc = v.match(/^tbl: NPC\b[^\n]*(?:\n[ \t]+[^\n]*)*/m);
   const who = npc && (npc[0].match(/Name:[^\n]*->\s*([^\n]+)/) || [])[1];
-  const dmg = sv && v.slice(sv.index + sv[0].length).match(/^d: [^\n]*\bd6\b[^\n]*=\s*(\d+)/m);
-  return { s1: /^S1 \*/m.test(v), act: /^@ \S/m.test(v), ans: ans && ans[1].trim(), npc: !!npc, who: who ? who.trim() : 'The stranger',
-    s2: /^S2 \*/m.test(v), saved: sv && sv[1], dmg: dmg && +dmg[1], closed: v.includes(`[Thread:${TUT.thread}|Closed]`) };
+  const dmg = sv && v.slice(sv.index + sv[0].length).match(/^d: [^\n]*\bd6\b[^\n]*=\s*(\d+)[^\n]*\n/m);
+  // a step is done once its line is finished (Enter pressed), never part way through typing it
+  return { s1: /^S1 \*[^\n]*\n/m.test(v), act: /^@ \S[^\n]*\n/m.test(v), ans: ans && ans[1].trim(), npc: !!npc, who: who ? who.trim() : 'The stranger',
+    s2: /^S2 \*[^\n]*\n/m.test(v), saved: sv && sv[1], dmg: dmg && +dmg[1], closed: v.includes(`[Thread:${TUT.thread}|Closed]`) };
 }
 function tutorialStep() {
   const joe = tutJoe(), leave = ['tut|leave', 'Leave the tutorial'];
@@ -4098,8 +4176,8 @@ function tutorialStep() {
       mac('Start the first scene. Later, the Scene button under the log starts one (⌘⇧E).', `Start the first scene. Later, the Scene button under the log starts one (${webKey('E', true)}).`)],
     btns: [['tut|scene1', 'Start the first scene', true], leave] };
   if (!st.act) return { text: head(2) + 'Say what Joe does.',
-    steps: ['Type a line that starts with @. Try: @ Joe waters his horse at the dry well.', 'Or press Write it for me.'],
-    btns: [['tut|act', 'Write it for me', true], leave] };
+    steps: ['Click in the log, the big page above this panel, at the end of the text.', 'Type this line, then press Enter: @ Joe waters his horse at the dry well.', 'Any line that starts with @ will do. Inkwell moves on when you press Enter.'],
+    btns: [leave] };
   if (!st.ans) return { text: head(3) + 'Is anyone watching Joe? Ask the oracle.',
     steps: [mac('Press ⌘E, type the question, pick Likely and press Return.', `Press Ask the oracle (${webKey('E')}): the question and Likely are filled in. Press Return to ask.`), 'It answers yes or no. An "and" or a "but" adds a twist.'],
     btns: [['tut|ask', 'Ask the oracle', true], leave] };
@@ -4128,7 +4206,6 @@ NEXT_DO.tut = async what => {
   if (what === 'new') return openNewDialog('campaign');
   if (what === 'sheet') { if (joe) { S.castOpen = joe.file; showView('cast'); renderCast(); } return; }
   if (what === 'scene1') writeStep(`S1 *Bitter Springs, noon*\n[PC:${TUT.pc}] [L:Bitter Springs]\n`, false);
-  if (what === 'act') writeStep('@ Joe waters his horse at the dry well.\n', false);
   if (what === 'ask') { showView('log'); toEnd(); return openOracle('Is anyone watching Joe?', 65); }
   if (what === 'npc') { showView('log'); toEnd(); await rollNamed('NPC'); }
   if (what === 'scene2') writeStep(`=> ${st.who} says someone has dammed the creek upstream. That's why the well is dry.\n\nS2 *Upstream, at the dam*\n[L:The dam]\n`, false);
@@ -6046,6 +6123,7 @@ function offerStep(o) {
 // One part of the day: explore, travel or rest.
 async function playStage(what) {
   if (!S.current) return;
+  const dyingWhy = timeBlock(); if (dyingWhy) return setStatus(dyingWhy);
   // into a dungeon: first, who goes in (two or more)
   let party = null;
   if (what === 'delve') { const w = Delve.wayIn(); if (!w) return; party = await pickDelvers(w.name); if (!party) return; }
@@ -6315,6 +6393,7 @@ function travelDone() {
 }
 // Going on with the moves left: more hexes in the same part of the day, with no new weather, lost roll or encounter
 async function travelMore() {
+  const dyingWhy = timeBlock(); if (dyingWhy) return setStatus(dyingWhy);
   const tl = travelLeft();
   if (!tl || !destHex()) return playStage('travel');
   const dice = [], lines = hexTravel(dice, false, tl), text = lines.join('\n'), day = lastStage().day;
@@ -7915,7 +7994,7 @@ function healCrew(how) {
   const got = [];
   for (const c of restCrew()) {
     const f = c.fields.find(f => /^hp$/i.test(f.k)), h = hpNowMax(c);
-    if (!h || isDead(c) || h.cur >= h.max) continue;
+    if (!h || isDead(c) || unfit(c) === 'Dying' || h.cur >= h.max) continue; // the dying are not mended by rest: only aid saves them
     const to = rollOver() ? Math.min(h.max, Math.max(0, h.cur) + WB_HEAL[how]) : h.max;
     if (to > h.cur) { f.v = f.v.replace(/-?\d+(\s*\/)/, `${to}$1`); queueSave(c, 0); got.push([c, to - h.cur]); }
   }
@@ -7997,6 +8076,7 @@ function careHealer(c) {
 }
 // Can this care go ahead? { why } if not, else what it takes
 function careCheck(patients) {
+  if (timeBlock()) return { why: timeBlock() };
   if (!patients.length) return { why: 'Nobody has lost STR, DEX or WIL.' };
   const hs = patients.map(careHealer);
   if (hs.some(h => !h)) return { why: `Needs a healer: someone with healing in their About, skills, class or background, or a healing spell.` };
@@ -8061,8 +8141,7 @@ function healWeek(lines) {
 function restCheck() {
   const hurt = [...new Set([...injuredCrew(), ...(rollOver() ? restCrew().filter(c => !isDead(c) && hpLow(c)) : [])])];
   if (!hurt.length) return { why: rollOver() ? 'Nobody is hurt.' : 'Nobody is injured.' };
-  const dying = dyingCrew().filter(c => unfit(c) === 'Dying');
-  if (dying.length) return { why: `Tend ${andList(dying.map(c => c.name))} first.` };
+  if (timeBlock()) return { why: timeBlock() };
   const need = travelOn() ? 7 * partySize() : 0;
   if (need && rations() < need) return { why: `A week's rest needs ${plural(need, 'ration')}, and you have ${rations()}.` };
   return { hurt, need };
@@ -8244,7 +8323,7 @@ function addonUI() {
   $('#setupDlg [data-step="3"] .mod-or').insertAdjacentHTML('beforebegin', `<label class="chk su-mod"><input type="checkbox" data-su="${attr(Combat.mod)}" id="suAddon"><span><b>${esc(u.setup[0])}</b>${esc(u.setup[1])}</span></label>`);
   $('#campPop .mod-or').insertAdjacentHTML('beforebegin', `<label class="chk"><input type="checkbox" id="modAddon">${esc(u.settings)}</label>`);
   $('#modAddon').onchange = () => setModule(Combat.mod, $('#modAddon').checked);
-  const h = $$('h3').find(x => x.textContent === 'Credits');
+  const h = $$('.ref summary').find(x => x.textContent === 'Credits');
   if (h) h.insertAdjacentHTML('afterend', `<p class="credit">${u.credit}</p>`);
 }
 function setModule(name, on) {

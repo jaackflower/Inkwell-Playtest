@@ -349,7 +349,7 @@ a.fb-go[aria-disabled=true]{border-style:dashed;opacity:.5;pointer-events:none}
 .ckinds button{text-align:left;padding:12px 14px;border-width:2px;white-space:normal}
 .ckinds button b{display:block;font-size:15px;margin-bottom:3px}
 .ckinds button small{font-size:12px}
-.ckinds button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.ckinds button[aria-pressed=true],.cbody button[data-edge][aria-pressed=true]{background:var(--fg);color:var(--bg)}
 .crows{border-top:2px solid var(--fg);margin-bottom:6px}
 .cperson{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 2px;border-bottom:1px dashed var(--fg)}
 .cperson>b{min-width:9em}
@@ -368,7 +368,7 @@ a.fb-go[aria-disabled=true]{border-style:dashed;opacity:.5;pointer-events:none}
 .crules{margin:0 0 8px;padding-left:18px;font-size:12px;line-height:1.6}
 .cnav{display:flex;gap:6px;margin-top:14px}
 .cnav .gap,.cround .gap{flex:1}
-.cmain{border-width:2px;font-weight:700;padding:7px 18px}
+.cmain{font-weight:700;padding:7px 18px}
 /* a fight in play: the round and End the fight on one line, then the turn beside the turn order (the turn drops on
    top of it when there's no room). Rules fold away behind a small button. */
 .cround{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-bottom:8px}
@@ -459,7 +459,6 @@ a.fb-go[aria-disabled=true]{border-style:dashed;opacity:.5;pointer-events:none}
 .cafter{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .cafter button{padding:16px 18px}
 .cafter button b{font-size:19px}
-.cafter button.cmain{border-width:3px}
 .csmall button{font-size:12px;padding:4px 10px}
 .cloot{flex:1;font-size:13px;display:grid;gap:4px}
 .ctake{display:flex;gap:10px;align-items:center;justify-content:space-between}
@@ -857,7 +856,7 @@ label.chk:has(input:disabled){opacity:.55}
 .turn-form .big{margin:0;padding:5px 12px;width:auto}
 .turn-btns{display:flex;flex-wrap:wrap;gap:6px}
 .turn-btns button{padding:5px 12px;font-size:12px}
-.turn-btns button.main{border-width:2px;font-weight:700;letter-spacing:.06em}
+.turn-btns button.main{font-weight:700;letter-spacing:.06em}
 /* a key on a guided screen's button (labelKeys): the same small box the numbered choices have, drawn after its words */
 [data-gks]::after{content:attr(data-gks);font:400 10px/1.3 var(--mono);border:1px solid currentColor;padding:0 3px;margin-left:6px;letter-spacing:0;text-transform:none;vertical-align:1px}
 #dGo::after{content:'⏎';font:400 10px/1.3 var(--mono);border:1px solid currentColor;padding:0 3px;margin-left:6px;letter-spacing:0;text-transform:none;vertical-align:1px}
@@ -998,7 +997,6 @@ body:not(.typing) #nextBar .turn-where{border-left-style:dashed}
 .dsask{margin:22px 24px 4px;font-size:20px;font-weight:800;line-height:1.3}
 .dsopts .eopt b{font-size:16px}
 .dsopts .eopt span{font-size:12px;line-height:1.4}
-.dsopts .eopt.main{border-width:3px}
 .dsform{padding:4px 24px 0}
 .dsform:empty{display:none}
 .dsform .turn-form{margin:6px 0 0}
@@ -1037,7 +1035,6 @@ body:not(.typing) #nextBar .turn-where{border-left-style:dashed}
 .dtask{margin:20px 24px 4px;font-size:18px;font-weight:800}
 .dtopts .eopt b{font-size:16px}
 .dtopts .eopt span{font-size:12px;line-height:1.4}
-.dtopts .eopt.main{border-width:3px}
 .death.dt-in .dthead{animation:dsin 1.6s ease-out both}
 .death.dt-in .dtfaces,.death.dt-in .dtwho,.death.dt-in .dthow,.death.dt-in .dtsheet{animation:dsin 1s ease-out .9s both}
 .death.dt-in .dtstats,.death.dt-in .dtask,.death.dt-in .dtopts,.death.dt-in .efoot{animation:dsin 1s ease-out 1.5s both}
@@ -1258,6 +1255,16 @@ p.st-part.st-note{margin:0;padding-top:14px}
   #dungeon .dg-write{order:7}
   #dungeon .dg-key{order:8;margin-bottom:14px}
 }
+/* the feedback nudge (web build): a small corner note that never blocks the page; the button blinks, black and white */
+.nudge{position:fixed;right:12px;bottom:12px;z-index:20;max-width:300px;padding:10px 12px;background:var(--bg);border:2px solid var(--fg);box-shadow:4px 4px 0 var(--fg);font-size:12px}
+.nudge[hidden]{display:none}
+.nudge p{margin:0 0 8px}
+.nudge .nudge-btns{display:flex;gap:8px}
+@keyframes fbblink{50%{background:var(--fg);color:var(--bg)}}
+#btnFeedback.blink{animation:fbblink 1.4s steps(1) 4}
+@media (prefers-reduced-motion:reduce){#btnFeedback.blink{animation:none}}
+/* the next action: a thin line, a band of dither, a thin line (1-bit, both themes) */
+button.main,button.cmain,.eopt.main{border:4px solid transparent;background:linear-gradient(var(--bg),var(--bg)) padding-box,var(--checker) border-box;box-shadow:0 0 0 1px var(--fg),inset 0 0 0 1px var(--fg);margin:1px;font-weight:700}
 </style>
 </head>
 <body>
@@ -1277,6 +1284,7 @@ p.st-part.st-note{margin:0;padding-top:14px}
   <button id="btnSettings" title="Settings: new campaigns, look, play and files">Settings</button>
   <button id="btnTheme" title="Light / dark">◐</button>
 </header>
+<div class="nudge web-only" id="nudge" role="status" hidden><p>Been playing a while? Tell us what worked and what did not.</p><div class="nudge-btns"><button type="button" id="nudgeGo">Give feedback</button><button type="button" id="nudgeNo">Not now</button></div></div>
 <dialog class="dlg" id="setupDlg">
   <form method="dialog">
     <h3 id="suTitle"></h3>
@@ -1853,6 +1861,7 @@ Easy 0, tough +1, perilous +2.</pre>
         <p class="credit"><a href="https://github.com/google/fonts/tree/main/ofl/pirataone" target="_blank"><b>Pirata One</b></a> by Rodrigo Fuenzalida and Nicolas Massi, licensed under the <a href="https://openfontlicense.org" target="_blank">SIL Open Font Licence 1.1</a>. It sets the Inkwell name and the big screen titles.</p>
         <p class="credit"><a href="https://freesound.org/s/560085/" target="_blank"><b>Rolling Single and Dual 20-Sided Dice</b></a> by vartian (Freesound), licensed under <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank">CC0</a>. The dice sounds are clips cut from it.</p>
         <p class="credit"><a href="https://zeruhur.itch.io/lonelog" target="_blank"><b>Lonelog</b></a> © 2025–2026 Roberto Bisceglie, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. Inkwell's log format, highlighting and tracker are built on it. The notation cheat sheet on this tab is condensed and adapted from Lonelog, and is shared under the same license.</p>
+        <p class="credit">Inkwell has no AI and no parser. It rolls dice, keeps your tables and writes what you press.</p>
         </details>
       </section>
     </div>
@@ -2515,6 +2524,23 @@ $('#fbCopy').onclick = () => {
 };
 $('#btnFeedback').onclick = openFeedback;
 $('#setFeedback').onclick = () => { $('#setDlg').close(); openFeedback(); };
+// The nudge (web build only): after 20 minutes in a visit, once, a small corner note asks for feedback and the Feedback
+// button blinks. It waits for a quiet moment (no fight open, no dialog or full screen, no typing just now) and tries again.
+const NUDGE = { ms: 20 * 60 * 1000, retry: 30000, shown: false, key: 0 };
+document.addEventListener('keydown', () => { NUDGE.key = Date.now(); }, true);
+function nudgeQuiet() {
+  const ae = document.activeElement, field = ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable);
+  return !foesOpen().length && !document.querySelector('dialog[open]') && feedbackScreen() === (VIEW_WORDS[S.viewNow] || VIEW_WORDS.log) && !(field && Date.now() - NUDGE.key < 8000);
+}
+function nudgeTry() {
+  if (!WEB || NUDGE.shown) return;
+  if (!nudgeQuiet()) { setTimeout(nudgeTry, NUDGE.retry); return; }
+  NUDGE.shown = true; $('#nudge').hidden = false;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { $('#btnFeedback').classList.add('blink'); $('#btnFeedback').addEventListener('animationend', () => $('#btnFeedback').classList.remove('blink'), { once: true }); }
+}
+if (WEB) setTimeout(nudgeTry, NUDGE.ms);
+$('#nudgeNo').onclick = () => { $('#nudge').hidden = true; };
+$('#nudgeGo').onclick = () => { $('#nudge').hidden = true; if (FEEDBACK_URL) window.open(FEEDBACK_URL, '_blank', 'noopener'); else openFeedback(); };
 
 $('#setExport').onclick = exportAll;
 $('#setImport').onclick = () => $('#webImportFile').click();
@@ -3126,12 +3152,19 @@ function passTime(days, what) {
 /* ================= setup steps and what to do next ================= */
 // After New campaign (name and genre): your PCs, how you'll play, then the first session. Any step can be left
 // for later; the Next strip above the log picks up from wherever you are.
-const campName = () => logCampaign() || (logOneShot() ? currentCampaign() : '');
+// A one-shot's own people carry its key (oneKey) as their campaign, so a one-shot only has the PCs made for it
+const oneKey = () => logOneShot() && S.current !== TUT.file ? 'one-shot:' + S.current : ''; // (the tutorial's people stay no-campaign: see tutOnly)
+const oneLabel = n => /^one-shot:/.test(n) ? 'One-shot: ' + n.slice(9).replace(/\.txt$/, '') : n;
+const campName = () => logCampaign() || oneKey();
 // the tutorial's Joe has no campaign, so he is left out of every other game: he is only in the tutorial's party
 // The tutorial's sheets (Joe and the NPC it rolls) show only in the tutorial's own log: this one rule hides them from every
 // list of people in any other game (fight setup, the party, rests, shops, pickers). A player's own look-alike has no marker.
 const tutOnly = c => tutChar(c) && S.current !== TUT.file && !(c.kind === 'pc' && (editor.value.match(/^\[PCs\][ \t]*(.*)$/m) || [])[1]?.includes(TUT.pc)); // (Joe is kept in the one-shot he is named on [PCs])
-const campChars = () => { const camp = campName(); return S.chars.filter(c => (c.campaign || '') === camp && !tutOnly(c)); };
+// (a one-shot made before one-shots had their own key keeps its PCs, the no-campaign sheets named on its [PCs] line)
+const campChars = () => {
+  const camp = campName(), old = logOneShot() ? ((editor.value.match(/^\[PCs\][ \t]*(.*)$/m) || [])[1] || '').split(/\s*,\s*/) : [];
+  return S.chars.filter(c => ((c.campaign || '') === camp || (old.length && c.kind === 'pc' && !c.campaign && old.includes(c.name))) && !tutOnly(c));
+};
 const campPCs = () => campChars().filter(c => c.kind === 'pc');
 // Who went into the dungeon you're in: the names on its [Party:...] tag, PCs and NPCs alike. Anywhere else (or a
 // dungeon from before parties were written down) it's the campaign's PCs.
@@ -3613,8 +3646,10 @@ function fallenStep(clock, end) {
     if (can.length < dying.length) steps.push(`No bandage, healer or spell for ${andList(dying.filter(c => !can.includes(c)).map(c => c.name))}: nobody can tend them.`);
     // out of a dungeon, the Wounded can still go for help
     const seek = !inside && pcs.some(c => unfit(c) === 'Wounded');
-    steps.push(seek ? 'Or look for a healer nearby: a d10, 7 or more finds one. No help? Then the dying die.' : 'No way to help? Then the dying die.');
-    btns.push(...can.map(c => [`tend|${c.file}`, `Tend ${c.name}`, true]), ...(seek ? [['healer', 'Look for a healer', !can.length]] : []), ['nohelp', 'No help comes', !can.length && !seek]);
+    // nobody free to go (and not in a dungeon): the dying can only crawl and call out, a long shot
+    const call = !inside && !seek;
+    steps.push(seek ? 'Or look for a healer nearby: a d10, 7 or more finds one. No help? Then the dying die.' : call ? `Or call for help: the dying can only crawl and someone might pass. A d10, ${HEALER_CALL} or more finds someone. No help? Then they die.` : 'No way to help? Then the dying die.');
+    btns.push(...can.map(c => [`tend|${c.file}`, `Tend ${c.name}`, true]), ...(seek ? [['healer', 'Look for a healer', !can.length]] : []), ...(call ? [['call', 'Call for help', !can.length]] : []), ['nohelp', 'No help comes', !can.length && !seek && !call]);
   }
   const night = clock && nextStage().part === 2;
   if (inside) { steps.push(pcs.filter(c => unfit(c) !== 'Dead').length === 1 ? `Back out: ${pcs.find(c => unfit(c) !== 'Dead').name} crawls out of the dungeon, and needs to make camp.` : 'Back out: carry them out of the dungeon. Nobody fights again until they\'ve made camp.'); btns.push(['dv|out|carry', 'Back out', !dying.length]); }
@@ -3645,6 +3680,8 @@ const dyingCrew = () => window.Delve && Delve.active() ? delvers() : restCrew();
 // someone is found, a d8 on Healer Found says who and what they want; 6 or less and the dying die. A find tends them
 // (aid stabilises, as Cairn has it: 1 HP, Wounded until they make camp). The price is only a reminder: the player settles it.
 const HEALER_FIND = 7;
+// with nobody free to search, the dying can only call out and hope someone passes: 9 or more (2 in 10)
+const HEALER_CALL = 9;
 // what the price reminds the player to do: coin gets the sheet's money checked, the rest a plain line
 function healerPrice(text) {
   const m = text.match(/\bwants (\d+) (?:gp|dollars|in money)\b/i);
@@ -3668,12 +3705,12 @@ async function healerRoll() {
   if (t && !r) return null;
   return { r, notes: r ? healerPrice(r.text) : [] };
 }
-async function healerHunt() {
+async function healerHunt(need = HEALER_FIND) {
   const dying = dyingCrew().filter(c => unfit(c) === 'Dying');
   if (!dying.length) return;
   const d10 = await myDice('A healer near?', () => rnd(10));
   if (d10 == null) return;
-  const yes = d10 >= HEALER_FIND, who = andList(dying.map(c => c.name)), one = dying.length === 1;
+  const yes = d10 >= need, who = andList(dying.map(c => c.name)), one = dying.length === 1;
   await throwDice({ title: 'A healer near?', dice: [{ s: 10, v: d10 }], big: yes ? 'Yes' : 'No', line: `-> ${yes ? 'Yes' : 'No'} (d10=${d10})` });
   let found = '';
   if (yes) {
@@ -3685,7 +3722,7 @@ async function healerHunt() {
     }
   }
   dying.forEach(c => yes ? tended(c) : setCharStatus(c, 'Dead'));
-  writeStep(`? Is a healer near enough, in time? (4 in 10)\n-> ${yes ? 'Yes' : 'No'} (d10=${d10})\n${found}`
+  writeStep(`? Is a healer near enough, in time? (${11 - need} in 10)\n-> ${yes ? 'Yes' : 'No'} (d10=${d10})\n${found}`
     + (yes ? `(note: a healer is found in time: ${who} ${one ? 'is' : 'are'} back on 1 HP, but Wounded until they make camp)`
       : `(note: no healer is found in time: ${who} ${one ? 'dies' : 'die'})`), false);
   renderParty(); paintNext();
@@ -4074,7 +4111,7 @@ const NEXT_DO = {
   jquit: () => journeyMark('Gave up', 'you give up on getting to $'),
   jstep: d => { const j = currentJourney(); if (j) journeyStep(j, +d); },
   tend: file => { const c = S.chars.find(c => c.file === file); if (c) tendPC(c, t => writeStep(t, false)); },
-  healer: () => healerHunt(), death: () => showDeath(),
+  healer: () => healerHunt(), call: () => healerHunt(HEALER_CALL), death: () => showDeath(),
   bind: file => { const c = S.chars.find(c => c.file === file); if (c) bindWounds(c); },
   nohelp: () => {
     const dying = dyingCrew().filter(c => unfit(c) === 'Dying');
@@ -4768,7 +4805,8 @@ function paintNext() {
   $('#nextText').textContent = (n.dead ? '' : takeoverLead()) + n.text;
   $('#turnSteps').innerHTML = (n.steps || []).map(t => `<li>${esc(t)}</li>`).join('');
   $('#turnSteps').classList.toggle('pick', !!n.pick);
-  $('#nextBtns').innerHTML = n.btns.map(([k, label, main]) => `<button data-next="${attr(k)}"${main ? ' class="main"' : ''}${/^crawlrest\|/.test(k) ? ' disabled' : ''}${k === 'scenego' ? ` title="${attr(`${label} (${WEB ? webKey('D') : '⌘D'})`)}"` : ''}>${esc(label)}</button>`).join('');
+  let marked = false; // only the first marked button wears the border
+  $('#nextBtns').innerHTML = n.btns.map(([k, label, main]) => `<button data-next="${attr(k)}"${main && !marked && (marked = true) ? ' class="main"' : ''}${/^crawlrest\|/.test(k) ? ' disabled' : ''}${k === 'scenego' ? ` title="${attr(`${label} (${WEB ? webKey('D') : '⌘D'})`)}"` : ''}>${esc(label)}</button>`).join('');
   if (!$('#dungeon').hidden && window.Delve) Delve.render();
 }
 $$('#nextBtns, #turnStatus, #turnWhere').forEach(el => el.addEventListener('click', e => { const b = e.target.closest('button[data-next]'); if (!b) return; const [k, ...args] = b.dataset.next.split('|'); Scene.press = true; NEXT_DO[k](...args); }));
@@ -5703,7 +5741,12 @@ function encGo() {
 $('#encounter').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.enc) return encChoose(b.dataset.enc);
+  if (b.dataset.enc) {
+    // a key press (or Return on a focused button) arrives as a click with no mouse: a roll asks first, so a stray key rolls nothing
+    const rolls = !/^(fight|pass)$/.test(b.dataset.enc);
+    if (rolls && e.detail === 0 && !confirm(`Roll to ${b.querySelector('b').textContent.toLowerCase()}?`)) return;
+    return encChoose(b.dataset.enc);
+  }
   if (b.dataset.encGo != null) return encGo();
   if (b.id === 'encAside') { hideEncounter(); showView($('#dungeon').hidden ? 'log' : 'dungeon'); editor.focus(); paintNext(); }
 });
@@ -7089,7 +7132,7 @@ async function makeNPC(rows, met = '', same = false) {
   await saveChar(c);
   if (!c.file) return null;
   S.chars.push(c);
-  setStatus(`${c.name} saved to characters${c.campaign ? ` (${c.campaign})` : ''}`);
+  setStatus(`${c.name} saved to characters${c.campaign ? ` (${oneLabel(c.campaign)})` : ''}`);
   return c;
 }
 async function saveRolledNPC(r) {
@@ -8322,17 +8365,18 @@ function renderCast() {
 // Campaigns come from the characters themselves, plus the open log if it's a campaign log.
 const logCampaign = () => { const m = editor.value.match(/^=== Campaign Log: (.+?) ===/m); return m ? m[1].trim() : ''; };
 const logOneShot = () => { const m = editor.value.match(/^=== One-Shot: (.+?) ===/m); return m ? m[1].trim() : ''; };
-const campaigns = () => [...new Set([...S.chars.map(c => c.campaign), logCampaign()].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+const campaigns = () => [...new Set([...S.chars.map(c => c.campaign), logCampaign()].filter(n => n && !/^one-shot:/.test(n)))].sort((a, b) => a.localeCompare(b));
 const ALL = '*', NONE = '-';
 function paintCampaignFilter() {
   const sel = $('#castCampaign'), want = ls.get('inkwell:castCampaign', ALL), list = campaigns();
-  sel.innerHTML = `<option value="${ALL}">All campaigns</option>` + list.map(n => `<option value="${attr(n)}">${esc(n)}</option>`).join('') + `<option value="${NONE}">No campaign</option>`;
-  sel.value = want === ALL || want === NONE || list.includes(want) ? want : ALL;
+  const ones = [...new Set([...S.chars.map(c => c.campaign), oneKey()].filter(n => /^one-shot:/.test(n || '')))].sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = `<option value="${ALL}">All campaigns</option>` + [...list, ...ones].map(n => `<option value="${attr(n)}">${esc(oneLabel(n))}</option>`).join('') + `<option value="${NONE}">No campaign</option>`;
+  sel.value = want === ALL || want === NONE || list.includes(want) || ones.includes(want) ? want : ALL;
 }
 // The campaign you're playing: the one picked in the Characters list, or else the open log's.
 function currentCampaign() {
   const sel = ls.get('inkwell:castCampaign', ALL);
-  return sel === NONE ? '' : sel !== ALL ? sel : logCampaign();
+  return sel === NONE ? '' : sel !== ALL ? sel : logCampaign() || oneKey();
 }
 // Opening a log switches the Characters list and the roll history to its campaign (or to "No campaign").
 function campaignChanged() {
@@ -8340,7 +8384,7 @@ function campaignChanged() {
   if (key === S.campShown) return;
   S.campShown = key;
   applyPanes();
-  ls.set('inkwell:castCampaign', here || NONE);
+  ls.set('inkwell:castCampaign', here || oneKey() || NONE);
   if (!$('#cast').hidden) renderCast();
   renderRolls();
   renderParty();
@@ -8589,7 +8633,7 @@ function renderCastList() {
          charField(c, 'HP') && 'HP ' + charField(c, 'HP'), charField(c, 'AC') && 'AC ' + charField(c, 'AC')]
       : [charField(c, 'About'), charField(c, 'Where met')];
     const v = bits.filter(Boolean).join(' · ').split('\n')[0];
-    const tag = camp === ALL && c.campaign ? `<small class="camp">${esc(c.campaign)}</small>` : '';
+    const tag = camp === ALL && c.campaign ? `<small class="camp">${esc(oneLabel(c.campaign))}</small>` : '';
     return `<button class="el${isDead(c) ? ' dead' : ''}" data-file="${attr(c.file)}" aria-current="${c.file === S.castOpen}">${tag}${facePic(c, 24, false)}<b>${isDead(c) ? '† ' : ''}${esc(c.name)}</b>${injTag(c)}${v ? `<span class="v">${esc(v)}</span>` : ''}</button>`;
   };
   $('#castList').innerHTML = [['pc', 'PCs'], ['npc', 'NPCs']].map(([kind, title]) => {
@@ -8650,7 +8694,7 @@ function renderSheet(c) {
   const faceParts = !FACES_ON ? '' : [6, 7, 2, 8, 9, 10, 0, 1, 3, 4, 5].map(i => `<option value="${i}">${esc(Faces.PARTS[i][1])}</option>`).join('');
   const sheetName = `<label class="sheet-name gap"><span>${c.kind === 'pc' ? 'PC' : 'NPC'} name</span><input data-act="name" value="${attr(c.name)}"><small class="hint namemsg" hidden>${TAKEN}</small></label>
     <label class="sheet-camp"><span>Campaign</span><select data-act="campaign"><option value="">No campaign</option>${
-      campaigns().map(n => `<option value="${attr(n)}"${n === c.campaign ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="+new">New campaign…</option></select></label>`;
+      [...campaigns(), ...(/^one-shot:/.test(c.campaign || '') ? [c.campaign] : [])].map(n => `<option value="${attr(n)}"${n === c.campaign ? ' selected' : ''}>${esc(oneLabel(n))}</option>`).join('')}<option value="+new">New campaign…</option></select></label>`;
   $('#castSheet').innerHTML = (FACES_ON ? `<div class="sheet-top"><div class="sheet-face">${facePic(c, 84)}</div><div class="sheet-id"><div class="sheet-idrow">${sheetName}</div>
     <div class="face-acts"><button data-act="face" title="Draw a new face">Re-roll face</button><select data-act="facepart" aria-label="Change one part of the face" title="The next look for one part"><option value="">Change…</option>${faceParts}</select></div></div></div>`
     : `<div class="sheet-top">${sheetName}</div>`) + `

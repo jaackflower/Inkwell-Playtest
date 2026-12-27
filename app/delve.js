@@ -110,7 +110,9 @@
       } else if (m[7] && cur) { cur.over = m[7]; cur = null; }
       else if (m[8] != null) { if (cur) cur.party = m[8].split('|').map(x => x.trim()).filter(Boolean); }
       // who has looked for a hidden way in the room the party was in then (once each, a room)
-      else if (m[9] != null) { const r = cur && cur.rooms.get(cur.at); if (r) { r.looked = r.looked || []; if (!r.looked.includes(m[9].trim())) r.looked.push(m[9].trim()); } }
+      else if (m[9] != null) { const r = cur && cur.rooms.get(cur.at); if (r) { r.looked = r.looked || []; if (!r.looked.includes(m[9].trim())) r.looked.push(m[9].trim());
+        // one cycle: each person once; the first try pays the time and the wandering check, the rest ride on it
+        const nm = m[9].trim(); r.cyc = r.cyc && r.cyc.length && !r.cyc.includes(nm) ? [...r.cyc, nm] : [nm]; } }
       // a rest settles everything owed; the clock starts again from it
       else if (cur && /^\(note: the party rests /.test(m[0])) { cur.rests++; cur.moves = 0; cur.fled = false; cur.dueN = 0; cur.chased = false; cur.sinceDue = 0; cur.pushed = 0; }
       else if (cur && /^\(note: rest due:/.test(m[0])) { if (!cur.dueN) cur.sinceDue = 0; cur.dueN++; if (/after the chase/.test(m[0])) cur.chased = true; }
@@ -877,13 +879,15 @@
       // with no way on left anywhere, misses never close a room: the dungeon goes on, so you can keep looking
       const stuck = stranded(g), here = walls(g, r).length > 0, looked = r.looked || [];
       if (!stuck && !here) return;
+      // a cycle costs once: whoever has not yet looked in this cycle joins it free (Cairn: all act together)
+      const joins = c => !!(r.cyc && r.cyc.length && !r.cyc.includes(c.name));
       return openTask({ kicker: `In ${desc(g, r)}`, title: 'Look for a hidden way', about: `Tap the walls, feel for a draught. Each of you can look once in each room.${looked.length ? ` ${andList(looked)} ${looked.length === 1 ? 'has' : 'have'} looked here.` : ''}`,
         chance: c => hiddenChance(c, g), why: 'find a hidden way', label: c => `${whoTag(c)} looks for a hidden way`,
         block: c => unfit(c) || (!stuck && looked.includes(c.name) ? 'has looked here' : ''),
-        stakes: c => ({ either: torchTime(g) ? [`It takes time: ${TIME} minutes off the torch.`] : [], pass: here ? 'A hidden way on from this room.' : 'A draught leads you back to a hidden way, in the nearest room it can be.', fail: `Nothing, and the time may bring something (${odds(g, false)}).`,
+        stakes: c => ({ either: joins(c) ? ['Same cycle as the last try: no more time passes.'] : torchTime(g) ? [`It takes time: ${TIME} minutes off the torch.`] : [], pass: here ? 'A hidden way on from this room.' : 'A draught leads you back to a hidden way, in the nearest room it can be.', fail: joins(c) ? 'Nothing.' : `Nothing, and the time may bring something (${odds(g, false)}).`,
           note: stuck ? 'No way on is left, so there is one to find: miss, and you can look again.' : `Miss, and ${c.name} can't look in this room again; the others still can.` }),
         resolve: (c, res) => {
-          const dice = [], head = [`@ ${c.name} looks for a hidden way`, res.r.line], time = spend(g);
+          const dice = [], head = [`@ ${c.name} looks for a hidden way`, res.r.line], free = joins(c), time = free ? [] : spend(g);
           let lines = null;
           if (res.ok && here) { const e = pick(walls(g, r)); lines = [...head, `=> ${c.name} finds a hidden way ${DIRS[e][0]}`, ...time, `[Room:${r.x},${r.y}|way ${e}]`]; }
           else if (res.ok) {
@@ -892,7 +896,7 @@
             if (to) { const e = pick(walls(g, to)); lines = [...head, `=> no way on from here, but a draught leads you back to ${desc(g, to)}: a hidden way ${DIRS[e][0]}`, ...time, ...walkLines(g, path, dice), `[Room:${to.x},${to.y}|way ${e}]`]; }
           }
           // a miss: the @ line above is the record of who has looked in this room
-          if (!lines) lines = [...head, `=> ${c.name} finds nothing`, ...time, ...wander(g, false, dice)];
+          if (!lines) lines = [...head, `=> ${c.name} finds nothing`, ...time, ...(free ? [] : wander(g, false, dice))];
           finish(lines);
           return { then: lines[2].slice(3).replace(/:.*$/, ''), more: say(g, lines.slice(2)) };
         } });

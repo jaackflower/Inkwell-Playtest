@@ -82,9 +82,9 @@
   const bestWeapon = c => weaponsOf(c).reduce((best, w) => !best || worth(Arms.damage(w, wb())) > worth(Arms.damage(best, wb())) ? w : best, '');
   // Cairn: someone met (an NPC) with no stats gets STR, DEX and WIL (average, 10 unless given) written on their sheet, so
   // the fight works and the player can see and change them. HP is written by the caller, who knows what to give.
-  function giveStats(c, v = {}) {
+  function giveStats(c, v = {}, both = false) {
     if (wb() || c.kind === 'pc') return;
-    const add = ['STR', 'DEX', 'WIL'].filter(k => !c.fields.some(f => f.k.trim().toUpperCase() === k)).map(k => ({ k, v: String(v[k.toLowerCase()] || 10) }));
+    const add = ['STR', 'DEX', 'WIL'].filter(k => !c.fields.some(f => f.k.trim().toUpperCase() === k)).map(k => ({ k, v: both ? nowMaxScore(v[k.toLowerCase()] || 10) : String(v[k.toLowerCase()] || 10) }));
     if (!add.length) return;
     const at = c.fields.findIndex(f => !/^about$/i.test(f.k));
     c.fields.splice(at < 0 ? c.fields.length : at, 0, ...add); queueSave(c, 0);
@@ -98,6 +98,9 @@
     // it lasts; with no STR line, Cairn's past-0 damage comes off an everyday 10
     const me = B.people[B.people.length - 1];
     if (num(c, 'HP') == null) { const n = rnd(6), f = c.fields.find(f => /^hp$/i.test(f.k)); if (f) f.v = `${n}/${n}`; else c.fields.push({ k: 'HP', v: `${n}/${n}` }); queueSave(c, 0); }
+    // a person met gets STR, DEX and WIL written on their sheet, the same as one set against you
+    // (as now/max, the way a PC's are, since someone on your side can be hurt and can take over)
+    if (c.kind !== 'pc') giveStats(c, {}, true);
     if (num(c, 'STR') == null) me.str = 10;
   }
   // your side: the PCs (or whoever went in), and the allies who travel with them, if able; never the one met
@@ -437,20 +440,30 @@
         parts.push({ k: 'dmg', label: 'Damage', dice: diceOf(r).map(pc), mods: [...modsOf(die), ...(r.total < 1 ? ['never less than 1'] : [])], total: dmg });
       }
     } else {
-      die = how === 'weak' ? 'd4' : how === 'strong' ? 'd12' : a.monster || a.beast ? a.dice : dieOf(a, a.weapon);
+      // enhanced (d12) when picked by hand, or when the foe is marked an easy target; impaired (d4) when picked by hand
+      const edge = !how && t.edge, enh = how === 'strong' || edge;
+      die = how === 'weak' ? 'd4' : enh ? 'd12' : a.monster || a.beast ? a.dice : dieOf(a, a.weapon);
       const armour = a.pierce ? 0 : t.armour || 0;
       S.rollFor = 'for damage';
       const r = /^d\d+(\+d\d+)+$/.test(die) ? keepHighest(die) : rollExpr(die);
       dmg = Math.max(0, r.total - armour);
+      const rolled = dmg;
+      // several attackers on one foe in a round: all roll, the highest counts (1e printed p.13, 2e p.64), foes only: every hit on a PC counts in full. Each blow lands in turn,
+      // so a later attacker only adds what it rolled over the best so far this round.
+      const seen = t.taken && t.taken.round === B.round ? t.taken : { round: B.round, by: [], top: 0 }, shared = t.side === 'them' && seen.by.length && !seen.by.includes(a.id);
+      if (shared) dmg = Math.max(0, rolled - seen.top);
+      t.taken = { round: B.round, by: [...seen.by, a.id], top: Math.max(seen.top, rolled) };
       const ds = (r.dice || diceOf(r)).map(pc);
       dice.push(...ds);
-      const why = how === 'weak' ? ' (from weakness)' : how === 'strong' ? ' (from a strong position)' : '';
-      lines.push(`d: ${nm(a)} hits ${nm(t)}${with_}${why} ${r.text}${armour ? ` −${armour} armour` : ''} -> ${dmg} damage`);
+      const why = how === 'weak' ? ' (from weakness)' : how === 'strong' ? ' (from a strong position)' : edge ? ' (enhanced: easy target)' : '';
+      const keep = shared ? ` (highest counts: ${rolled} rolled, ${seen.top} already taken)` : '';
+      lines.push(`d: ${nm(a)} hits ${nm(t)}${with_}${why} ${r.text}${armour ? ` −${armour} armour` : ''} -> ${dmg} damage${keep}`);
       // every attack hits in Cairn: said once, on the fight's first hit, or when the die isn't the weapon's
       if (why) parts.push({ k: 'note', text: `${why.replace(/^ \(|\)$/g, '').replace(/^./, c => c.toUpperCase())}: a ${die}, whatever the weapon. Every attack hits in Cairn.` });
       else if (!B.hit) parts.push({ k: 'note', text: 'Every attack hits in Cairn: straight to the damage.' });
+      if (shared) parts.push({ k: 'note', text: `Others hit ${t.name} this round: only the highest damage counts. ${seen.top} was already taken, so this adds ${dmg}.` });
       parts.push({ k: 'dmg', label: 'Damage', dice: ds, mods: [...(r.dice ? [] : modsOf(die)), ...(armour ? [`−${armour} armour`] : a.pierce && t.armour ? ['ignores armour'] : [])], total: dmg,
-        loud: !dmg && armour ? turned(t) : '' });
+        loud: !rolled && armour ? turned(t) : '' });
     }
     S.rollFor = '';
     if (dmg) { const h = harm(t, dmg, dice); lines.push(...h.out); parts.push(h.part); t.lastBy = a.id; }
@@ -549,11 +562,13 @@
     // anyone on the party strip under the fight changes HP and armour there, so here they are only read
     // Cairn: STR beside HP, for anyone with one (a foe's is its own; it drops when damage goes past 0 HP)
     const sv = wb() ? null : str(p), strBit = sv == null ? '' : `<span class="cnum"><span>STR</span><b>${sv}</b></span>`;
+    // Cairn: an easy target (tripped, helpless, caught out) takes enhanced attacks, a d12
+    const easy = wb() ? '' : `<button data-edge="${p.id}" aria-pressed="${!!p.edge}" title="Tripped or helpless: attacks on ${n} roll d12">${p.edge ? 'Easy target: d12' : 'Easy target'}</button>`;
     const ro = c && window.onStrip && onStrip(c), hpText = h.cur == null ? '?' : `${h.cur}/${h.max}`, defText = wb() ? p.ac || 10 : p.armour || 0;
-    if (ro) return `<span class="cnum"><span>HP</span><b>${hpText}</b></span>${strBit}<span class="cnum"><span>${def}</span><b>${defText}</b></span>${wb() && p.hd ? `<span>HD ${p.hd}</span>` : ''}${arms}`;
+    if (ro) return `<span class="cnum"><span>HP</span><b>${hpText}</b></span>${strBit}<span class="cnum"><span>${def}</span><b>${defText}</b></span>${wb() && p.hd ? `<span>HD ${p.hd}</span>` : ''}${easy}${arms}`;
     return `<span class="cnum"><span>HP</span><button data-hp="${p.id}|-1" aria-label="Less HP for ${n}">−</button><b>${hpText}</b><button data-hp="${p.id}|1" aria-label="More HP for ${n}">+</button></span>${strBit}
       <span class="cnum"><span>${def}</span><button data-def="${p.id}|-1" aria-label="Less ${def} for ${n}">−</button><b>${defText}</b><button data-def="${p.id}|1" aria-label="More ${def} for ${n}">+</button></span>
-      ${wb() && p.hd ? `<span>HD ${p.hd}</span>` : ''}${arms}`;
+      ${wb() && p.hd ? `<span>HD ${p.hd}</span>` : ''}${easy}${arms}`;
   }
   const about = p => p.notes && p.notes.length ? `<details class="cnotes"><summary>About ${esc(p.name.replace(/ \d+$/, ''))}</summary>${p.notes.map(n => `<p>${esc(n)}</p>`).join('')}</details>` : '';
   function list() {
@@ -681,6 +696,7 @@
     if (d.addnpc) { const c = S.chars.find(c => c.file === d.addnpc); if (c && fit(c)) addFoe(c.name, kindOf(c.name), c); }
     else if (d.addpc) { const c = S.chars.find(c => c.file === d.addpc); if (c && fit(c)) addPC(c); }
     else if (b.id === 'bAdd') { const n = $('#bName').value.trim(); if (!n) return $('#bName').focus(); addFoe(n, $('#bKind').value); }
+    else if (d.edge) { const p = who(d.edge); if (p) p.edge = !p.edge; }
     else if (d.drop) B.people = B.people.filter(p => p.id !== +d.drop);
     else if (d.hp) { const [id, n] = d.hp.split('|'), p = who(id), h = hp(p); setHP(p, Math.max(0, Math.min(h.max, h.cur + +n))); }
     else if (d.def) { const [id, n] = d.def.split('|'), p = who(id); if (wb()) p.ac = Math.max(8, (p.ac || 10) + +n); else p.armour = Math.max(0, Math.min(3, (p.armour || 0) + +n)); }

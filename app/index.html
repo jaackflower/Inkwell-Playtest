@@ -1652,6 +1652,7 @@ p.st-part.st-note{margin:0;padding-top:14px}
       <!-- REFERENCE -->
       <section class="panel ref" data-panel="ref" hidden>
         <button id="refWelcome" class="pcwide" title="The welcome and the three ways to play">Show the welcome again</button>
+        <button id="refTutorial" class="pcwide" title="Start the Bitter Springs tutorial again in its own log. Your other campaigns are not touched">Try the tutorial again</button>
         <p class="hint">Quick reminder of the log symbols. You don't need to learn these; the buttons do the same.</p>
         <details class="fold" open>
           <summary>Core</summary>
@@ -2286,6 +2287,7 @@ $('#welcomeDlg').addEventListener('click', async e => {
 });
 window.inkwellWelcome = openWelcome;
 $('#refWelcome').onclick = openWelcome;
+$('#refTutorial').onclick = startTutorial;
 $('#campKind').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) newKind(b.dataset.k); });
 // the File menu's New Campaign, New One-Shot and New Log
 window.inkwellNew = openNewDialog;
@@ -3112,7 +3114,7 @@ function passTime(days, what) {
 // for later; the Next strip above the log picks up from wherever you are.
 const campName = () => logCampaign() || (logOneShot() ? currentCampaign() : '');
 // the tutorial's Joe has no campaign, so he is left out of every other game: he is only in the tutorial's party
-const tutOnly = c => c.kind === 'pc' && c.name === TUT.pc && !c.campaign && !tutorialOn() && !(editor.value.match(/^\[PCs\][ \t]*(.*)$/m) || [])[1]?.includes(TUT.pc); // (kept in the one-shot the tutorial became, where he is on [PCs])
+const tutOnly = c => c.kind === 'pc' && tutChar(c) && !tutorialOn() && !(editor.value.match(/^\[PCs\][ \t]*(.*)$/m) || [])[1]?.includes(TUT.pc); // (kept in the one-shot the tutorial became, where he is on [PCs])
 const campChars = () => { const camp = campName(); return S.chars.filter(c => (c.campaign || '') === camp && !tutOnly(c)); };
 const campPCs = () => campChars().filter(c => c.kind === 'pc');
 // Who went into the dungeon you're in: the names on its [Party:...] tag, PCs and NPCs alike. Anywhere else (or a
@@ -4105,7 +4107,7 @@ NEXT_DO.dnew = deathNew; NEXT_DO.dcamp = deathCamp;
 // (the [Tutorial] header line turns it on), so writing anything else never moves it on or off course: the panel keeps
 // asking for the same step. A step counts once its line is finished with Enter. Most beats' buttons do the step for you; writing the action is typed. Leaving drops the header line, and the log
 // carries on as a plain one-shot. The rules (Cairn or D&D) come from Settings, like a new campaign's.
-const TUT = { file: 'Tutorial - Bitter Springs.txt', pc: 'Joe Westwood', thread: 'Find who fouled the creek' };
+const TUT = { file: 'Tutorial - Bitter Springs.txt', pc: 'Joe Westwood', thread: 'Find who fouled the creek', notes: 'A drifter. Says little.' };
 const tutorialOn = () => !!S.current && !!logOneShot() && /^\[Tutorial\]/m.test(editor.value);
 const tutJoe = () => S.chars.find(c => c.kind === 'pc' && c.name === TUT.pc && !c.campaign);
 async function startTutorial() {
@@ -4114,7 +4116,7 @@ async function startTutorial() {
   if (await Store.exists(file) && !confirm('Start the tutorial again from the top? The last go at it is replaced.')) return openFile(file);
   if (S.current === file) { S.dirty = false; clearTimeout(S.saveTimer); } // the old go is not saved over the new one
   const d = defaults(), stats = ['D&D', ].includes(d.stats) ? d.stats : 'Cairn', dnd = stats === 'D&D';
-  const gear = ['Weapons', 'Revolver'], kit = [['Gear', 'Poncho\nSaddle and good horse\nCanteen\nBox of cartridges'], ['Money', '3 dollars'], ['Notes', 'A drifter. Says little.']];
+  const gear = ['Weapons', 'Revolver'], kit = [['Gear', 'Poncho\nSaddle and good horse\nCanteen\nBox of cartridges'], ['Money', '3 dollars'], ['Notes', TUT.notes]];
   const fields = dnd ? [['Class', 'Fighter'], ['Level', '1'], ['XP', '0'], ['HP', '7/7'], ['STR', '13'], ['DEX', '15'], ['CON', '12'], ['INT', '10'], ['WIS', '11'], ['CHA', '9'], gear, ...kit]
     : [['STR', '12'], ['DEX', '15'], ['WIL', '11'], ['HP', '9/9'], gear, ...kit];
   let joe = tutJoe();
@@ -4148,7 +4150,7 @@ async function startTutorial() {
 function tutLeave(say = true) {
   editor.value = editor.value.replace(/^\[Tutorial\].*\n?/m, '');
   onEdit(); paintNext();
-  if (say) setStatus('Tutorial left. This is a plain one-shot now.');
+  if (say) setStatus('Tutorial left. This is a plain one-shot now. Restart it any time from the Ref tab.');
 }
 // where the tutorial is, from the log
 function tutState() {
@@ -4978,12 +4980,18 @@ async function guidedScene() {
   if (advOn()) return playStage('explore');
   dropEmptyScene();
   const sc = sceneRoll(), t = guided() && findTable('Scene Complication'), c = t && rollLine(t);
-  const text = `${nextScene()}\n${sc.line}${c ? '\n' + c.line : ''}`;
+  // the title starts as "Place, time", picked out so typing replaces it (never an empty "**")
+  const text = `${nextScene().replace(CARET, SCENE_HINT)}\n${sc.line}${c ? '\n' + c.line : ''}`;
   await throwDice({ title: 'Next scene', dice: [...sc.dice, ...(c ? c.dice : [])], big: sc.change ? 'Scene change' : 'As expected',
-    rows: [...sc.rows, ...(c ? [{ label: 'Complication', text: c.text }] : [])], line: text.replace(CARET, '') });
+    rows: [...sc.rows, ...(c ? [{ label: 'Complication', text: c.text }] : [])], line: text });
   $('#pbLast').textContent = `Next scene${c ? ': ' + c.text : ''}`;
-  writeStep(text + '\n');
+  // a blank line before the scene, after a line typed and not finished too (the log writes one more newline itself)
+  const v = editor.value;
+  writeStep((v.trim() && !/\n\n\s*$/.test(v) ? '\n' : '') + text + '\n');
+  const at = editor.value.lastIndexOf(`*${SCENE_HINT}*`);
+  if (at >= 0) editor.setSelectionRange(at + 1, at + 1 + SCENE_HINT.length);
 }
+const SCENE_HINT = 'Place, time';
 function endSession() {
   if (!S.current) return;
   const els = parseElements(editor.value);
@@ -8494,7 +8502,12 @@ $$('#campPop [data-mod]').forEach(c => { c.onchange = () => {
   travelBoxes(travel, hex);
 }; });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#campPop,#viewCamp')) $('#campPop').hidden = true; });
-const inCampaign = (c, sel) => sel === ALL || (sel === NONE ? !c.campaign : c.campaign === sel);
+// The tutorial's people have no campaign and are listed only while the tutorial's own log is open, never in another
+// game's Characters tab. They are told apart by what the tutorial wrote, never by name alone: Joe by his name and the
+// tutorial's own Notes line, whoever he meets by "Where met" being the tutorial's log. A player's own Joe Westwood or
+// Gus Tolliver has neither, so he shows as normal.
+const tutChar = c => !c.campaign && (c.kind === 'pc' ? c.name === TUT.pc && charField(c, 'Notes').startsWith(TUT.notes) : charField(c, 'Where met') === TUT.file.replace(/\.txt$/, ''));
+const inCampaign = (c, sel) => !(tutChar(c) && S.current !== TUT.file) && (sel === ALL || (sel === NONE ? !c.campaign : c.campaign === sel));
 $('#castCampaign').onchange = () => { ls.set('inkwell:castCampaign', $('#castCampaign').value); renderCastList(); };
 
 function renderCastList() {

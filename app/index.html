@@ -3553,7 +3553,9 @@ function nextStep() {
     : j && j.paused ? `Travel: your way to ${journeyWhere(j.name) || 'there'} is paused (${j.cur} of ${j.max} watches). Pick it up, or say where else you're going below.`
     : j ? `Travel: on to ${journeyWhere(j.name) || 'where you\'re going'} (${j.cur} of ${j.max} watches). Pause, go somewhere else or give up if you change your mind.` : 'Travel: say where you\'re going below, then travel.');
   steps.push(night ? `Make camp: sleep clears all Fatigue${rollOver() ? ' and gives 1 HP back' : ''}. Without camp, everyone takes one.` : rollOver() ? 'Rest: a breather. No HP back by day: a night\'s sleep gives 1 HP back.' : 'Rest: everyone gets their HP back. It does not clear Fatigue.');
-  const careBtns = []; careOffer(steps, careBtns); restOffer(steps, careBtns);
+  const careBtns = []; careOffer(steps, careBtns, true); restOffer(steps, careBtns);
+  const hire = needHealer();
+  if (hire) steps.splice(steps.findIndex(t => /^Explore:/.test(t)) + 1, 0, `Find a healer: spend the ${part} looking for one. Someone may turn up, for a price.`);
   const now = playedStage(), was = now ? WATCHES[now.part] : '';
   if (!own) steps.push(`Time passes: ${was ? `end the ${was} and start the ${part}` : `start the ${part}`} as a new scene, and write what happens${night ? ' (no rest tonight)' : ''}.`);
   if (own && night) steps.push('Playing tonight from your book means no rest: everyone takes a Fatigue, unless you make camp.');
@@ -3562,7 +3564,7 @@ function nextStep() {
   // after exploring: Search here, once, before the next part of the day (dayStrip puts it on the panel)
   const after = ex && !ex.searched ? { btn: ['xsearch', 'Search here', true], step: `Search here: a closer look before the ${part}. Inkwell rolls what you find.` } : null;
   return { text: `${over}${before}What do you do ${thisPart(part)}?${tail}`, steps, pick: true, after, moved,
-    btns: [...(metPerson() ? [['fightnpc', 'Fight them']] : []), ...(way ? [['stage|delve', `Go into ${way.name}`, true]] : []), ...(sess && !live ? [['advpick', a ? 'Start another adventure' : 'Start an adventure', true]] : []), ...(own ? [['stage|book', 'Your adventure', true]] : []), ['stage|explore', 'Explore', true], ...(trav ? [hex ? ['map', 'Travel: open the map', true] : j && j.paused ? ['jpick', 'Pick it up', true] : ['stage|travel', 'Travel', true]] : []),
+    btns: [...(metPerson() ? [['fightnpc', 'Fight them']] : []), ...(way ? [['stage|delve', `Go into ${way.name}`, true]] : []), ...(sess && !live ? [['advpick', a ? 'Start another adventure' : 'Start an adventure', true]] : []), ...(own ? [['stage|book', 'Your adventure', true]] : []), ['stage|explore', 'Explore', true], ...(hire ? [['stage|healer', 'Find a healer']] : []), ...(trav ? [hex ? ['map', 'Travel: open the map', true] : j && j.paused ? ['jpick', 'Pick it up', true] : ['stage|travel', 'Travel', true]] : []),
       ...(trav && !hex && j ? [...(j.paused ? [] : [['jpause', 'Pause']]), ['jturn', 'Go somewhere else'], ['jquit', 'Give up']] : []), ['stage|rest', night ? 'Make camp' : 'Rest', true],
       ...(own ? [] : [['stage|wait', 'Time passes']]), ...careBtns, ...(sess ? [['move', 'GM move']] : []), ...end],
     form: trav && !hex && (!j || j.paused) ? 'journey' : '', scene: dayScene(tail, `What do you do ${thisPart(part)}?`, `${over}${before}`) };
@@ -3659,6 +3661,13 @@ function healerPrice(text) {
   if (/\bsomeone will hear\b/i.test(text)) return ['Someone will hear where you are. Write it in the log.'];
   return [];
 }
+// the Healer Found roll and what it asks, shared by the hunt and Find a healer: { r, notes } (r is null with no table),
+// or null when the player cancelled their own dice
+async function healerRoll() {
+  const t = findTable('Healer Found'), r = t && await myDice('Who comes?', () => rollLine(t));
+  if (t && !r) return null;
+  return { r, notes: r ? healerPrice(r.text) : [] };
+}
 async function healerHunt() {
   const dying = dyingCrew().filter(c => unfit(c) === 'Dying');
   if (!dying.length) return;
@@ -3668,11 +3677,11 @@ async function healerHunt() {
   await throwDice({ title: 'A healer near?', dice: [{ s: 10, v: d10 }], big: yes ? 'Yes' : 'No', line: `-> ${yes ? 'Yes' : 'No'} (d10=${d10})` });
   let found = '';
   if (yes) {
-    const t = findTable('Healer Found'), r = t && await myDice('Who comes?', () => rollLine(t));
-    if (t && !r) return;
-    if (r) {
-      await throwDice({ title: 'Who comes?', dice: r.dice, line: r.line });
-      found = `${r.line}\n${healerPrice(r.text).map(l => l + '\n').join('')}`;
+    const h = await healerRoll();
+    if (!h) return;
+    if (h.r) {
+      await throwDice({ title: 'Who comes?', dice: h.r.dice, line: h.r.line });
+      found = `${h.r.line}\n${h.notes.map(l => l + '\n').join('')}`;
     }
   }
   dying.forEach(c => yes ? tended(c) : setCharStatus(c, 'Dead'));
@@ -4072,7 +4081,7 @@ const NEXT_DO = {
     dying.forEach(c => setCharStatus(c, 'Dead'));
     writeStep(`(note: no help comes in time: ${andList(dying.map(c => c.name))} ${dying.length === 1 ? 'dies' : 'die'})`, false); renderParty(); paintNext();
   },
-  care: () => weekCare(careNeeds()),
+  care: () => weekCare(careNeeds()), findhealer: () => findHealer(),
   weekrest: () => weekRest(),
   kit: () => rollKit(), shop: () => openShop(),
   crawlrest: () => {
@@ -4803,7 +4812,7 @@ function whereBox(b, st, days) {
 // press: a button was just pressed (kept until a scene opens or you leave the log or open a log). A scene only opens on a press, and fades in; opening the app, a campaign or coming back to the log leaves Choose in the panel
 const Scene = { called: '', aside: '', mark: null, n: null, press: false, camp: null };
 // these change the picture but don't play anything out, so the scene stays
-const SCENE_STAY = new Set(['recap', 'goal', 'food', 'jpause', 'jpick', 'jturn', 'jquit', 'jstep', 'advpick', 'advback', 'dvpick', 'dvback', 'shop', 'crawlrest', 'care', 'weekrest', 'kit']);
+const SCENE_STAY = new Set(['recap', 'goal', 'food', 'jpause', 'jpick', 'jturn', 'jquit', 'jstep', 'advpick', 'advback', 'dvpick', 'dvback', 'shop', 'crawlrest', 'care', 'findhealer', 'weekrest', 'kit']);
 const sceneUp = () => !$('#dayScene').hidden;
 function hideDayScene() {
   if (!sceneUp()) return;
@@ -4869,6 +4878,7 @@ function sceneLine(k, arg, n) {
     stage: { explore: a && !a.over ? 'Look about you. Inkwell rolls what you run into.' : 'Look around. One thing turns up; you can search after.',
       travel: j ? `On towards ${where}: ${j.cur} of ${j.max} watches done.` : 'Say where you are going below, then set off.',
       rest: night ? `Make camp and sleep: all Fatigue goes${rollOver() ? ', 1 HP back' : ''}. Without camp, everyone takes one.` : rollOver() ? 'Rest a while. No HP back by day, and Fatigue stays.' : 'Rest a while. HP back, but Fatigue stays.',
+      healer: `Spend the ${part} looking for a healer. Someone may turn up, for a price.`,
       wait: `Go about your own business while the ${part} passes, and write what happens.${night ? ' No rest tonight.' : ''}`,
       book: `Play the ${part} from your book. Inkwell keeps the time and the food.`, delve: 'Go in by torchlight, a room at a time.' }[arg],
     map: (tl => tl ? `${capFirst(plural(tl.left, 'move'))} left ${thisPart(tl.part)}: pick a hex and go on.` : hexMap() && travelDone() ? `No moves left ${thisPart(travelDone())}. Next: Travel ${thisPart(WATCHES[nextStage().part])}.` : `Pick a hex on the map and set off. ${PACE_WORDS[pace()]}: ${PACES[pace()]} moves.`)(hexMap() && travelLeft()),
@@ -4880,6 +4890,7 @@ function sceneLine(k, arg, n) {
     advback: 'Back to the other choices.', dvback: 'Back to the other choices.',
     move: 'The world makes a move: roll on the GM Move table and play it out.',
     care: ok && `Mends ${andList(need.map(c => c.name))}: seven days${ok.cost ? `, ${ok.cost} ${coin()}` : ''}${ok.need ? `, ${plural(ok.need, 'ration')}` : ''}.`,
+    findhealer: `Someone for hire turns up. A week's care then costs ${CARE_COST} ${coin()}.`,
     weekrest: k === 'weekrest' && `Lie up seven days: one injury heals each${(r => r.need ? `, ${plural(r.need, 'ration')}` : '')(restCheck())}.`,
     end: 'Stop here for today. The log keeps your place.',
     dvpick: 'Inkwell rolls a dungeon, and you go in.', shop: 'Torches, bandages, tools and weapons, from the party\'s purse.',
@@ -6160,7 +6171,7 @@ async function playStage(what) {
   if (what === 'travel' && !hex && !j) { setStatus('Where are you going? Set out first.'); $('#gTo').focus(); return; }
   const st = nextStage(), part = WATCHES[st.part], night = st.part === 2, dice = [], lines = [];
   const today = st.newDay ? '' : todayText(st.day), a = guided() ? advOn() : null;
-  let title = { travel: 'Travel', rest: night ? 'Make camp' : 'Rest', explore: 'Explore', wait: 'Time passes', lost: 'Time lost', book: 'Your adventure', delve: 'Into a dungeon' }[what], big = title, waiting = '', broken = false, gotFood = 0;
+  let title = { travel: 'Travel', rest: night ? 'Make camp' : 'Rest', explore: 'Explore', healer: 'Find a healer', wait: 'Time passes', lost: 'Time lost', book: 'Your adventure', delve: 'Into a dungeon' }[what], big = title, waiting = '', broken = false, gotFood = 0;
   // trouble's lines go in where it was rolled; a note that waits on you (an attack, or someone watching) goes last
   const settle = tl => { const last = tl[tl.length - 1] || ''; if (isEncNote(last)) { waiting = last; tl = tl.slice(0, -1); } lines.push(...tl); return tl.length > 1 || !!waiting; };
   if (travelOn() && lastCount('Rations') == null) lines.push(sheetFood() ? `(note: you carry ${plural(rations(), 'ration')}${partySize() > 1 ? ' between you' : ''}, on your sheets)` : `(note: you carry three days' food each: ${plural(rations(), 'ration')} for ${partySize() === 1 ? 'you' : `the ${partySize()} of you`})`, `[Rations ${rations()}]`);
@@ -6206,6 +6217,11 @@ async function playStage(what) {
       settle(x.lines);
       big = x.big; gotFood = x.food || 0;
     }
+  } else if (what === 'healer') {
+    // looking for someone for week's care: the part goes on it, and a d10 says whether anyone turns up
+    const f = await seekHealer(dice);
+    if (!f) return;
+    lines.push(...f.lines); big = f.big;
   } else if (what === 'lost') {
     // time spent on something you chose while exploring (a way round, going slowly): nothing else happens
     big = `The ${part} goes by`;
@@ -8095,24 +8111,55 @@ function lostStats(c) {
 const careNeeds = () => rollOver() ? [] : restCrew().filter(c => !isDead(c) && lostStats(c).length);
 const healsAs = x => HEALER.test(['About', 'Skills', 'Abilities', 'Class', 'Background', 'Talents'].map(k => charField(x, k)).join(' ')) || listOf(charField(x, 'Spells')).some(t => HEAL_SPELL.test(t));
 // who cares for them: a healer or healing spell among the party (free), else a healer NPC of the campaign (paid)
+// a healer Find a healer made asks what the table said, which the player settles by hand: no automatic charge
+const byHand = x => /^Price: settled by hand/m.test(charField(x, 'Notes'));
 function careHealer(c) {
   const sure = tendHelp(c).sure;
   if (sure) return { who: sure.who, paid: false };
   const near = campChars().find(x => x.kind !== 'pc' && !isDead(x) && !restCrew().includes(x) && !unfit(x) && healsAs(x));
-  return near ? { who: near, paid: true } : null;
+  return near ? { who: near, paid: !byHand(near) } : null;
 }
 // Can this care go ahead? { why } if not, else what it takes
 function careCheck(patients) {
   if (timeBlock()) return { why: timeBlock() };
   if (!patients.length) return { why: 'Nobody has lost STR, DEX or WIL.' };
   const hs = patients.map(careHealer);
-  if (hs.some(h => !h)) return { why: `Needs a healer: someone with healing in their About, skills, class or background, or a healing spell.` };
+  if (hs.some(h => !h)) return { why: 'Needs a healer.', noHealer: true };
   const cost = hs.filter(h => h.paid).length * CARE_COST, have = encCoin();
   if (cost && have != null && have < cost) return { why: `The healer asks ${cost} ${coin()}, and you have ${have}.` };
   // the patients are fed at the healer's; everyone else eats supper each night of the week
   const need = travelOn() ? 7 * Math.max(0, partySize() - patients.filter(c => c.kind === 'pc').length) : 0;
   if (need && rations() < need) return { why: `A hungry party can't recover: the rest of you need ${plural(need, 'ration')} for the week, and have ${rations()}.` };
   return { hs, cost, need };
+}
+// Find a healer, for a week's care: a d10, HEALER_HIRE or more and someone turns up. The Healer Found table says who and
+// what they want, as in the hunt for the dying; they become an NPC whose price Inkwell only reminds (never takes).
+// As a choice of the day it spends a part of the day like Explore (playStage); without a clock it is a plain button.
+const HEALER_HIRE = 5;
+const needHealer = () => { const n = careNeeds(); return n.length && !!careCheck(n).noHealer; };
+async function seekHealer(dice) {
+  const d = await myDice('A healer near?', () => rnd(10));
+  if (d == null) return null;
+  dice.push({ s: 10, v: d });
+  const yes = d >= HEALER_HIRE, lines = [`  A healer? d10=${d} -> ${yes ? 'Found' : 'Nobody'}`];
+  if (!yes) return { lines: [...lines, '(note: no healer turns up.)'], big: 'Nobody' };
+  const h = await healerRoll();
+  if (!h) return null;
+  const text = h.r ? h.r.text : 'A healer.', wants = text.split(/\.\s/).slice(1).join('. ').replace(/\.$/, '');
+  const c = await randomChar('npc', { about: `Healer for hire. ${text}`, met: "Found for a week's care", notes: `Price: settled by hand. ${wants || 'Wants nothing now.'}` });
+  if (!c) return null;
+  if (h.r) { dice.push(...h.r.dice); lines.push(h.r.line, ...h.notes); }
+  lines.push(`(note: ${c.name} is found and will give a week's care. The price is yours to settle.)`);
+  return { lines, big: c.name };
+}
+async function findHealer() {
+  if (!S.current) return;
+  if (!needHealer()) return setStatus(careCheck(careNeeds()).why || 'There is a healer already.');
+  const dice = [], f = await seekHealer(dice);
+  if (!f) return;
+  await throwDice({ title: 'Find a healer', dice, big: f.big, line: f.lines.join('\n') });
+  writeStep(f.lines.join('\n'), false);
+  paintNext();
 }
 function weekCare(patients) {
   if (!S.current) return;
@@ -8191,11 +8238,12 @@ function restOffer(steps, btns) {
   else { steps.push(`${head}: ${what}. A week's rest ${does}: seven days${ok.need ? `, ${plural(ok.need, 'ration')}` : ''}.`); btns.push(['weekrest', rollOver() ? `Rest a week: ${WB_HEAL.week} HP back` : 'Rest a week']); }
 }
 // the panel's offer: a step and a button when someone has lost STR, DEX or WIL
-function careOffer(steps, btns) {
+function careOffer(steps, btns, timed = false) {
   const need = careNeeds();
   if (!need.length) return;
   const ok = careCheck(need), what = andList(need.map(c => `${c.name} ${lostStats(c).map(l => `${l.k} ${l.cur}/${l.max}`).join(', ')}`));
-  if (ok.why) steps.push(`Lost to damage: ${what}. A week's care puts it right, but it can't be done now. ${ok.why}`);
+  if (ok.noHealer) { steps.push(`Lost to damage: ${what}. A rest won't mend it. A week's care will, but you need a healer. Press Find a healer.`); if (!timed) btns.push(['findhealer', 'Find a healer']); }
+  else if (ok.why) steps.push(`Lost to damage: ${what}. A week's care puts it right, but it can't be done now. ${ok.why}`);
   else { steps.push(`Lost to damage: ${what}. A rest won't mend it. A week's care will: seven days${ok.cost ? `, ${ok.cost} ${coin()}` : ''}${ok.need ? `, ${plural(ok.need, 'ration')}` : ''}.`); btns.push(['care', "Week's care"]); }
 }
 const charField = (c, k) => (c.fields.find(f => f.k.toLowerCase() === k.toLowerCase()) || {}).v || '';
@@ -8828,7 +8876,7 @@ $('#pcDlg form').addEventListener('submit', async e => {
   if (PCM.done) PCM.done(c);
 });
 
-async function randomChar(kind) {
+async function randomChar(kind, extra = {}) {
   if (kind === 'pc') {
     paintGenPicker();
     const v = rollPC();
@@ -8849,9 +8897,9 @@ async function randomChar(kind) {
   if (!name) return;
   if (!nameRow && nameTaken(name, currentCampaign())) return alert(TAKEN);
   const stats = STATS().map(k => ({ k, v: roll3d6() })), hp = { k: 'HP', v: rollHP(SHEETS.basic.hp, conOf(stats)) };
-  const about = rest.map(a => a.text).join(', ');
-  const fields = [{ k: 'About', v: about }, ...stats, hp, { k: 'Weapons', v: window.Arms ? Arms.npcWeapons() : '' }, { k: 'Where met', v: '' }, { k: 'Notes', v: rest.map(a => `${a.label}: ${a.text}`).join('\n') }];
-  await addChar({ kind, name, campaign: currentCampaign(), file: null, fields });
+  const about = [extra.about, rest.map(a => a.text).join(', ')].filter(Boolean).join(' ');
+  const fields = [{ k: 'About', v: about }, ...stats, hp, { k: 'Weapons', v: window.Arms ? Arms.npcWeapons() : '' }, { k: 'Where met', v: extra.met || '' }, { k: 'Notes', v: [extra.notes, ...rest.map(a => `${a.label}: ${a.text}`)].filter(Boolean).join('\n') }];
+  return addChar({ kind, name, campaign: currentCampaign(), file: null, fields });
 }
 $('#randPC').onclick = () => randomChar('pc');
 $('#randNPC').onclick = () => randomChar('npc');
@@ -9153,7 +9201,7 @@ function renderParty() {
       ${about ? `<div class="pline">${esc(about)}</div>` : ''}
       ${hp ? (stripUp && onStrip(c) ? `<div class="php" title="Change HP on the party strip"><span>HP</span><b>${esc(hp)}</b></div>`
         : `<div class="php"><span>HP</span><button data-php="-1" title="−1">−</button><b>${esc(hp)}</b><button data-php="1" title="+1">+</button></div>`) : ''}
-      ${lostStats(c).length && !rollOver() && restCrew().includes(c) ? `<div class="pline"><span>Lost</span> ${esc(lostStats(c).map(l => nowMax(c) ? l.k : `${l.k} ${l.cur}/${l.max}`).join(', '))} ${careCheck([c]).why ? `<small>${esc(careCheck([c]).why)}</small>` : `<button data-pcare title="${attr(`A week's care from ${careHealer(c).who.name}: seven days${careCheck([c]).cost ? ', ' + careCheck([c]).cost + ' ' + coin() : ''}`)}">Week's care</button>`}</div>` : ''}
+      ${lostStats(c).length && !rollOver() && restCrew().includes(c) ? `<div class="pline"><span>Lost</span> ${esc(lostStats(c).map(l => nowMax(c) ? l.k : `${l.k} ${l.cur}/${l.max}`).join(', '))} ${careCheck([c]).why ? `<small>${esc(careCheck([c]).why)}</small>${careCheck([c]).noHealer && !(guided() || travelOn()) ? '<button data-pfind title="Someone for hire may turn up, for a price">Find a healer</button>' : ''}` : `<button data-pcare title="${attr(`A week's care from ${careHealer(c).who.name}: seven days${careCheck([c]).cost ? ', ' + careCheck([c]).cost + ' ' + coin() : ''}`)}">Week's care</button>`}</div>` : ''}
       ${/^\s*(dying|wounded)/i.test(charField(c, 'Status')) ? `<div class="pline pstatus"><span>${/^\s*dying/i.test(charField(c, 'Status')) ? 'Dying' : 'Wounded'}</span> ${esc(charField(c, 'Status').replace(/^\s*\w+:\s*/, ''))}${/^\s*dying/i.test(charField(c, 'Status')) ? (canTend(c) ? ` <button data-ptend title="${attr(capFirst(tendWays(c)))}">Tend them</button>` : ' Nobody can tend them.') : ''}</div>` : ''}
       ${c.fields.some(f => /^torches$/i.test(f.k)) ? `<div class="php"><span>Torches</span><button data-ptorch="-1" title="Light one: −1">−</button><b>${torches(c)}</b><button data-ptorch="1" title="+1">+</button></div>` : ''}
       ${['Lockpicks', 'Bandages'].filter(k => c.fields.some(f => f.k.toLowerCase() === k.toLowerCase())).map(k => `<div class="php"><span>${k}</span><button data-pitem="${k}|-1" title="−1">−</button><b>${itemCount(c, k)}</b><button data-pitem="${k}|1" title="+1">+</button></div>`).join('')}
@@ -9192,6 +9240,7 @@ $('#partyList').addEventListener('click', async e => {
   if (b.dataset.pitem && c) { const [k, d] = b.dataset.pitem.split('|'); setItem(c, k, itemCount(c, k) + +d); renderParty(); if (!$('#cast').hidden && S.castOpen === c.file) renderCast(); return; }
   if (b.dataset.ptorch && c) { setTorches(c, torches(c) + +b.dataset.ptorch); renderParty(); if (!$('#cast').hidden && S.castOpen === c.file) renderCast(); return; }
   if (b.dataset.pcare != null && c) return weekCare([c]);
+  if (b.dataset.pfind != null) return findHealer();
   if (b.dataset.prest != null) return weekRest();
   if (b.dataset.pbind != null && c) return bindWounds(c);
   if (b.dataset.php && c) return bumpHP(c, +b.dataset.php);

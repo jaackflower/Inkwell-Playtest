@@ -1265,6 +1265,8 @@ p.st-part.st-note{margin:0;padding-top:14px}
 @media (prefers-reduced-motion:reduce){#btnFeedback.blink{animation:none}}
 /* the next action: a thin line, a band of dither, a thin line (1-bit, both themes) */
 button.main,button.cmain,.eopt.main{border:4px solid transparent;background:linear-gradient(var(--bg),var(--bg)) padding-box,var(--checker) border-box;box-shadow:0 0 0 1px var(--fg),inset 0 0 0 1px var(--fg);margin:1px;font-weight:700}
+button.main:hover,button.cmain:hover,.eopt.main:hover{background:linear-gradient(var(--fg),var(--fg)) padding-box,var(--checker) border-box;color:var(--bg)}
+button.main:active,button.cmain:active,.eopt.main:active{background:var(--checker) padding-box,var(--checker) border-box;color:var(--fg)}
 </style>
 </head>
 <body>
@@ -3733,7 +3735,7 @@ async function healerHunt(need = HEALER_FIND) {
 // who could play on. It opens when the death is new: the log's last death line has no scene or session after it, or a
 // PC alive at the last look is now dead. Once seen for that set of dead (inkwell:deathSeen) it only comes back from the
 // panel. Playing on turns an NPC from the story into a PC; the dead stay on their sheets, greyed, as before.
-const Death = { file: '', alive: {}, heirs: [] };
+const Death = { file: '', alive: {}, heirs: [], wait: false };
 const rxEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const deathUp = () => !$('#death').hidden;
 // who could take up the story: the campaign's NPCs still standing (the dying left out), never a foe, friends first (a
@@ -3814,15 +3816,14 @@ const deathKey = dead => dead.map(c => c.file).sort().join('|');
 function deathCheck(dead) {
   const camp = logCampaign() || S.current, was = Death.alive[camp];
   Death.alive[camp] = !dead;
-  if (!dead) { if (deathUp()) hideDeath(); return; }
-  if (deathUp() || S.dry) return;
+  if (!dead) { Death.wait = false; if (deathUp()) hideDeath(); return; }
+  if (deathUp() || S.dry) { Death.wait = false; return; }
   const seen = ls.get('inkwell:deathSeen', {});
-  if (seen[camp] === deathKey(dead)) return;
-  if (!(was === true || deathFresh(dead))) return;
+  if (seen[camp] === deathKey(dead) || !(was === true || deathFresh(dead))) { Death.wait = false; return; }
   // only over the log or the Dungeon screen, with nothing else taking the screen; it waits for the fight to end
   const free = (S.viewNow === 'log' || S.viewNow === 'dungeon' || !S.viewNow) && ['#encounter', '#task', '#loot', '#strike', '#dtray'].every(s => $(s).hidden) && !$$('dialog').some(d => d.open);
-  if (!free) { Death.alive[camp] = was; return; }
-  showDeath(dead);
+  if (!free) { Death.alive[camp] = was; Death.wait = true; return; }
+  Death.wait = false; showDeath(dead);
 }
 // Kills: foes the PC side put out of action, counted once per foe per fight from the log's own lines, whichever fight
 // system wrote them. A fight is the run of lines up to its "fight is over" line and the fate lines that follow it.
@@ -5742,9 +5743,6 @@ $('#encounter').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.enc) {
-    // a key press (or Return on a focused button) arrives as a click with no mouse: a roll asks first, so a stray key rolls nothing
-    const rolls = !/^(fight|pass)$/.test(b.dataset.enc);
-    if (rolls && e.detail === 0 && !confirm(`Roll to ${b.querySelector('b').textContent.toLowerCase()}?`)) return;
     return encChoose(b.dataset.enc);
   }
   if (b.dataset.encGo != null) return encGo();
@@ -7543,6 +7541,8 @@ function closeTray() {
   clearTimeout(tray.timer);
   clearInterval(tray.flick);
   $('#dtray').hidden = true;
+  // a death written while the dice were up waited for the screen to be free: look again now
+  if (Death.wait) { Death.wait = false; if (S.current && !$("#nextBar").hidden) deathCheck(nextStep().dead); }
   if (tray.resolve) { tray.resolve(); tray.resolve = null; }
 }
 $('#dtray').addEventListener('click', closeTray);

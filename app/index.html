@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" href="data:,">
+<link rel="icon" href="icon.png">
 <script>window.__inkwellWeb = true; document.documentElement.classList.add("web");</script>
 <script src="web-data.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -335,6 +335,8 @@ a.fb-go[aria-disabled=true]{border-style:dashed;opacity:.5;pointer-events:none}
 .cpick{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
 .cpick button{padding:6px 12px}
 .cpick button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.cperson{display:flex;gap:4px;align-items:center;width:100%}
+.cperson b{flex:1;min-width:0;overflow-wrap:anywhere}
 .cadd{display:flex;gap:4px;margin-bottom:12px}
 .cadd input{flex:1}
 .clist{list-style:none;margin:0 0 6px;padding:0;border-top:2px solid var(--fg)}
@@ -3017,12 +3019,16 @@ const oddsStep = (host, d) => host.setOdds(ODDS_ORDER[Math.max(0, Math.min(4, OD
 const D6_ANS = [null, ['No, and...', 'Na'], ['No', 'N'], ['No, but...', 'Nb'], ['Yes, but...', 'Yb'], ['Yes', 'Y'], ['Yes, and...', 'Ya']];
 
 // Answers a yes/no question: 1 No, and · 2 No · 3 No, but · 4 Yes, but · 5 Yes · 6 Yes, and.
-function computeOracle(chance) {
+// yes: the tutorial's one scripted question (its next line, "Someone walks over to Joe.", assumes a Yes). A die that
+// would answer No is lifted to 4 to 6 (1, 2, 3 become 5, 6, 4), so the line reads like any real Yes. No extra dice are rolled.
+const liftYes = x => x < 4 ? 4 + x % 3 : x;
+function computeOracle(chance, yes = false) {
   let v, roll, dice;
-  if (chance === 50) { v = rnd(6); roll = `d6=${v}`; dice = [{ s: 6, v }]; }
+  if (chance === 50) { v = rnd(6); if (yes) v = liftYes(v); roll = `d6=${v}`; dice = [{ s: 6, v }]; }
   else {
     const hi = chance > 50, all = Array.from({ length: chance >= 80 || chance <= 20 ? 3 : 2 }, () => rnd(6));
     v = hi ? Math.max(...all) : Math.min(...all);
+    if (yes && v < 4) { all.forEach((x, i) => { all[i] = liftYes(x); }); v = hi ? Math.max(...all) : Math.min(...all); }
     roll = `${all.length}d6=${all.join(',')} keep ${hi ? 'highest' : 'lowest'}`;
     const kept = all.indexOf(v);
     dice = all.map((x, i) => ({ s: 6, v: x, drop: i !== kept }));
@@ -3099,9 +3105,17 @@ function paintDay() {
 }
 // Time can't pass while anyone is dying: untended they die within the hour (Cairn 1e p.13, 2e p.65). Every way of moving
 // time on asks this first and stops with the reason; Tend or No help comes is what ends it. '' when nobody is dying.
+// Nor while a fight is open (started, not over): the foes are still on you. The log stays free to write in.
 function timeBlock() {
   const dying = [...new Set([...campPCs(), ...restCrew(), ...dyingCrew()])].filter(c => unfit(c) === 'Dying');
-  return dying.length ? `${andList(dying.map(c => c.name))} ${dying.length === 1 ? 'is' : 'are'} dying. Tend them or press No help comes first.` : '';
+  return dying.length ? `${andList(dying.map(c => c.name))} ${dying.length === 1 ? 'is' : 'are'} dying. Tend them or press No help comes first.` : fightWhy();
+}
+const foesOpen = () => { const n = window.Brawl && S.current && !(window.Delve && Delve.active()) ? Brawl.open() : [], c = {}; n.forEach(x => { const b = x.replace(/ \d+$/, ''); c[b] = (c[b] || 0) + 1; }); return Object.entries(c).map(([b, k]) => k > 1 ? `${b} ×${k}` : b); };
+const fightWhy = () => { const f = foesOpen(); return f.length ? `${andList(f)} ${f.length === 1 && !/×/.test(f[0]) ? 'is' : 'are'} still on you. Finish the fight first.` : ''; };
+// The panel while a fight is open: one button, back to the Combat tab (End the fight there is the way out)
+function fightFirst(n) {
+  const f = fightWhy();
+  return !f ? n : { text: f, steps: ['The fight is open on the Combat tab. Time waits until it is over.', 'Wrote the wrong thing? End the fight there.'], btns: [['fightback', 'Back to the fight', true]] };
 }
 function passTime(days, what) {
   if (!S.current) return;
@@ -3114,7 +3128,9 @@ function passTime(days, what) {
 // for later; the Next strip above the log picks up from wherever you are.
 const campName = () => logCampaign() || (logOneShot() ? currentCampaign() : '');
 // the tutorial's Joe has no campaign, so he is left out of every other game: he is only in the tutorial's party
-const tutOnly = c => c.kind === 'pc' && tutChar(c) && !tutorialOn() && !(editor.value.match(/^\[PCs\][ \t]*(.*)$/m) || [])[1]?.includes(TUT.pc); // (kept in the one-shot the tutorial became, where he is on [PCs])
+// The tutorial's sheets (Joe and the NPC it rolls) show only in the tutorial's own log: this one rule hides them from every
+// list of people in any other game (fight setup, the party, rests, shops, pickers). A player's own look-alike has no marker.
+const tutOnly = c => tutChar(c) && S.current !== TUT.file && !(c.kind === 'pc' && (editor.value.match(/^\[PCs\][ \t]*(.*)$/m) || [])[1]?.includes(TUT.pc)); // (Joe is kept in the one-shot he is named on [PCs])
 const campChars = () => { const camp = campName(); return S.chars.filter(c => (c.campaign || '') === camp && !tutOnly(c)); };
 const campPCs = () => campChars().filter(c => c.kind === 'pc');
 // Who went into the dungeon you're in: the names on its [Party:...] tag, PCs and NPCs alike. Anywhere else (or a
@@ -4037,6 +4053,7 @@ function metPerson() {
   return { name, sheet: campChars().find(c => c.kind === 'npc' && (c.name === name || c.name.startsWith(name + ' '))) || null };
 }
 const NEXT_DO = {
+  fightback: () => showView('fight'),
   fightnpc: () => { const m = metPerson(); if (m) fightMet(m.name, '', true, false, m.sheet); },
   fightmet: () => { const m = encounterState(); if (m) { hideEncounter(); fightMet(m.groups.map(g => g.who), m.mood === 'calm' ? 'us' : '', true, false, null, encGrades(m)); } },
   enc: key => encChoose(key), encshow: () => showEncounter(),
@@ -4162,6 +4179,7 @@ function tutState() {
   return { s1: /^S1 \*[^\n]*\n/m.test(v), act: /^@ \S[^\n]*\n/m.test(v), ans: ans && ans[1].trim(), npc: !!npc, who: who ? who.trim() : 'The stranger',
     s2: /^S2 \*[^\n]*\n/m.test(v), saved: sv && sv[1], dmg: dmg && +dmg[1], closed: v.includes(`[Thread:${TUT.thread}|Closed]`) };
 }
+const tutAskStep = () => { if (!tutorialOn() || !tutJoe()) return false; const st = tutState(); return !!(st.s1 && st.act && !st.ans && !st.closed); };
 function tutorialStep() {
   const joe = tutJoe(), leave = ['tut|leave', 'Leave the tutorial'];
   if (!joe) return { text: 'The tutorial needs Joe Westwood\'s sheet, and it has gone.', btns: [['tut|again', 'Start the tutorial again', true], leave] };
@@ -4183,7 +4201,7 @@ function tutorialStep() {
   if (!st.ans) return { text: head(3) + 'Is anyone watching Joe? Ask the oracle.',
     steps: [mac('Press ⌘E, type the question, pick Likely and press Return.', `Press Ask the oracle (${webKey('E')}): the question and Likely are filled in. Press Return to ask.`), 'It answers yes or no. An "and" or a "but" adds a twist.'],
     btns: [['tut|ask', 'Ask the oracle', true], leave] };
-  if (!st.npc) return { text: head(4) + `The oracle's answer: ${st.ans}${/\.$/.test(st.ans) ? '' : '.'} Either way, someone walks over to Joe.`,
+  if (!st.npc) return { text: head(4) + `The oracle's answer: ${st.ans}${/\.$/.test(st.ans) ? '' : '.'} Someone walks over to Joe.`,
     steps: ['Who is it? Roll on a table: NPC, on the Tables tab at the left.', 'Inkwell keeps them on the Characters tab too.'],
     btns: [['tut|npc', 'Roll on NPC', true], leave] };
   if (!st.s2) return { text: head(5) + `${st.who} says someone has dammed the creek upstream. That's why the well is dry.`,
@@ -4210,12 +4228,12 @@ NEXT_DO.tut = async what => {
   if (what === 'scene1') writeStep(`S1 *Bitter Springs, noon*\n[PC:${TUT.pc}] [L:Bitter Springs]\n`, false);
   if (what === 'ask') { showView('log'); toEnd(); return openOracle('Is anyone watching Joe?', 65); }
   if (what === 'npc') { showView('log'); toEnd(); await rollNamed('NPC'); }
-  if (what === 'scene2') writeStep(`=> ${st.who} says someone has dammed the creek upstream. That's why the well is dry.\n\nS2 *Upstream, at the dam*\n[L:The dam]\n`, false);
+  if (what === 'scene2') writeStep(`=> ${st.who} says someone has dammed the creek upstream. That's why the well is dry.\n\nS2 *Upstream, at the dam*\n[L:The dam]\n=> At the dam a rustler sees Joe and goes for his gun.\n`, false);
   if (what === 'save' && joe) {
     const label = `${joe.name} (PC) DEX save`, r = await myDice(label, () => statRoll(joe, 'DEX', label));
     if (!r) return;
     await throwDice({ title: label, dice: r.dice.map(d => ({ ...d, pc: true })), big: r.big, outcome: r.outcome, line: r.line });
-    writeStep(r.line, true);
+    writeStep(`${r.line}\n=> ${r.outcome === 'Success' ? 'Joe makes it behind a rock and fires back.' : 'Too slow. The rustler fires first.'}`, true);
   }
   if (what === 'dmg' && joe) {
     const won = st.saved === 'Success', label = won ? 'Joe\'s revolver' : 'The rustler\'s shot', r = await myDice(label, () => computeRoll({ label, expr: 'd6' }));
@@ -4728,7 +4746,7 @@ function paintNext() {
   const on = !!S.current && !!(logCampaign() || logOneShot()) && (!nextOff() || tutorialOn());
   $('#nextBar').hidden = !on;
   if (!on) { hideDeath(); return hideDayScene(); }
-  const n = bindOffer(dyingFirst(dayStrip(nextStep()))), sess = guided(), trav = travelOn();
+  const n = bindOffer(dyingFirst(fightFirst(dayStrip(nextStep())))), sess = guided(), trav = travelOn();
   deathCheck(n.dead);
   const st = n.at || currentStage();
   shownAt = n.at || null;
@@ -6953,7 +6971,7 @@ const MENUS = {
   // the campaign's PCs (or every PC, if it has none) and their stats
   stats: {
     paint: q => {
-      const all = S.chars.filter(c => c.kind === 'pc' && pcStats(c).length), camp = currentCampaign();
+      const all = S.chars.filter(c => c.kind === 'pc' && !tutOnly(c) && pcStats(c).length), camp = currentCampaign();
       const pcs = (all.some(c => c.campaign === camp) ? all.filter(c => c.campaign === camp) : all).sort((a, b) => a.name.localeCompare(b.name));
       return pcs.map(c => {
         const stats = pcStats(c).filter(f => !q || `${c.name} ${f.k}`.toLowerCase().includes(q));
@@ -7044,7 +7062,7 @@ async function makeNPC(rows, met = '', same = false) {
   const nameRow = rows.find(a => /^name$/i.test(a.label)), rest = rows.filter(a => a !== nameRow);
   const camp = currentCampaign();
   // (a numbered copy, "Name 2", made when another campaign's sheet had the file name first, is the same person too)
-  if (same && S.chars.some(o => o.kind === 'npc' && (o.campaign || '') === (camp || '') && (o.name === nameRow.text || (o.name.startsWith(nameRow.text + ' ') && /^\d+$/.test(o.name.slice(nameRow.text.length + 1)))))) return null;
+  if (same && S.chars.some(o => o.kind === 'npc' && !tutOnly(o) && (o.campaign || '') === (camp || '') && (o.name === nameRow.text || (o.name.startsWith(nameRow.text + ' ') && /^\d+$/.test(o.name.slice(nameRow.text.length + 1)))))) return null;
   const c = { kind: 'npc', name: nameRow.text, campaign: camp, file: null, fields: [
     { k: 'About', v: rest.map(a => a.text).join(', ') },
     { k: 'Weapons', v: window.Arms ? Arms.npcWeapons() : '' },
@@ -7874,7 +7892,8 @@ const SHEETS = {
 // Standard sections a sheet can get back after one is removed, in their usual order.
 const STANDARD = {
   get pc() { return [...STATS(), 'HP', 'Armour', 'Background', 'Age', 'Weapons', 'Gear', 'Torches', 'Rations', 'Money', 'Traits', 'Notes']; },
-  npc: ['About', 'Weapons', 'Where met', 'Notes'],
+  // the same sections as a PC can be added to a met person (stats, HP, Age, Money...), plus their own About and Where met
+  get npc() { return ['About', ...this.pc.filter(k => k !== 'Background' && k !== 'Notes'), 'Where met', 'Notes']; },
 };
 const FIELD_DEFAULTS = { Level: '1', XP: '0', Torches: '1', Rations: '3' };
 const roll3d6 = () => String(rnd(6) + rnd(6) + rnd(6));
@@ -8532,12 +8551,21 @@ function renderCastList() {
   }).join('');
 }
 
+// A number section of the player's own (Ducats, silver, arrows...): one number with −/+. Which sections they are is kept
+// on a hidden Counters line of the sheet, so the sheet's text is all there is to save.
+const counterList = c => charField(c, 'Counters').split(',').map(n => n.trim()).filter(Boolean);
+const counterNames = c => counterList(c).map(n => n.toLowerCase());
+function setCounters(c, names) {
+  const f = c.fields.find(f => /^counters$/i.test(f.k)), v = names.join(', ');
+  if (!v) { if (f) c.fields.splice(c.fields.indexOf(f), 1); } else if (f) f.v = v; else c.fields.push({ k: 'Counters', v });
+}
 function renderSheet(c) {
   const solo = soloSheet(c), nm = nowMax(c);
   const row = (f, i) => {
     // counts get −/+: HP, torches, rations, lockpicks, bandages and money (the first number changes, so "12 dollars"
     // stays dollars)
-    const hp = /^(hp|torches|rations|lockpicks|bandages|money)$/i.test(f.k);
+    // and so does any section made with "+ Add number": its name is on the sheet's hidden Counters line
+    const hp = /^(hp|torches|rations|lockpicks|bandages|money)$/i.test(f.k) || counterNames(c).includes(f.k.trim().toLowerCase());
     // White Box's Armour is an AC: the sheet says so (the field keeps its name in the file)
     const lbl = rollOver() && /^armou?r$/i.test(f.k) ? 'AC' : f.k;
     const box = `<textarea class="field" rows="1" data-i="${i}" aria-label="${attr(lbl)}">${esc(f.v)}</textarea>`;
@@ -8563,6 +8591,7 @@ function renderSheet(c) {
   if (ensureFace(c)) queueSave(c, 0);
   const body = c.fields.map((f, i) => {
     if (/^face$/i.test(f.k) && window.Faces && Faces.valid(f.v)) return i === fatAt ? fatigueRow(c) : '';
+    if (/^counters$/i.test(f.k)) return '';
     if (!isAbility(f.k)) return row(f, i) + (i === fatAt ? fatigueRow(c) : '');
     if (gridDone) return '';
     gridDone = true;
@@ -8579,7 +8608,7 @@ function renderSheet(c) {
     : `<div class="sheet-top">${sheetName}</div>`) + `
     <div class="sheet-body">${body}</div>
     ${missing.length ? `<div class="addback">Add back ${missing.map(k => `<button data-back="${attr(k)}">${esc(rollOver() && /^armou?r$/i.test(k) ? 'AC' : k)}</button>`).join('')}</div>` : ''}
-    <div class="sheet-top"><button data-act="add">+ Add section</button><button data-act="reroll" title="${abil.length || has.has('hp') ? 'Roll 3d6 for each stat, and HP' : `Add ${STATS().join(', ')} and HP, rolled`}">Roll stats</button><span class="gap"></span>
+    <div class="sheet-top"><button data-act="add">+ Add section</button><button data-act="addnum" title="A section that is one number with − and + buttons: coins, arrows, anything">+ Add number</button><button data-act="reroll" title="${abil.length || has.has('hp') ? 'Roll 3d6 for each stat, and HP' : `Add ${STATS().join(', ')} and HP, rolled`}">Roll stats</button><span class="gap"></span>
     <button data-act="tag" title="Write [${c.kind === 'pc' ? 'PC' : 'N'}:${attr(c.name)}] into the log">Tag in log</button><button data-act="del">Delete</button></div>`;
   $$('#castSheet textarea').forEach(grow);
 }
@@ -8870,6 +8899,13 @@ $('#castSheet').addEventListener('click', async e => {
     c.fields.push({ k, v: '' });
     renderSheet(c); queueSave(c, 0);
     $(`#castSheet [data-i="${c.fields.length - 1}"]`).focus();
+  } else if (act === 'addnum') {
+    const k = (prompt('Name of the number (Ducats, Silver, Arrows…)') || '').replace(/[:,\n]/g, ' ').trim();
+    if (!k) return;
+    if (c.fields.some(f => f.k.trim().toLowerCase() === k.toLowerCase())) return setStatus(`${c.name} already has a ${k} section.`);
+    c.fields.push({ k, v: '0' });
+    setCounters(c, [...counterList(c), k]);
+    renderSheet(c); queueSave(c, 0);
   } else if (act === 'reroll') {
     const stats = c.fields.filter(f => isAbility(f.k)), hp = c.fields.find(f => /^hp$/i.test(f.k));
     if (!stats.length && !hp) {
@@ -8897,6 +8933,7 @@ $('#castSheet').addEventListener('click', async e => {
     const f = c.fields[b.dataset.del];
     if (f.v.trim() && !confirm(`Remove the ${f.k} section from ${c.name}?`)) return;
     c.fields.splice(b.dataset.del, 1);
+    if (counterNames(c).includes(f.k.trim().toLowerCase())) setCounters(c, counterList(c).filter(n => n.toLowerCase() !== f.k.trim().toLowerCase()));
     renderSheet(c); queueSave(c, 0);
   } else if (b.dataset.fat != null) {
     setFatigue(c, fatigueOf(c) + +b.dataset.fat);
@@ -8979,7 +9016,9 @@ $('#castSheet').addEventListener('dblclick', e => {
   const f = c.fields[el.dataset.ren];
   const k = (prompt('Rename this section', f.k) || '').replace(/[:\n]/g, ' ').trim();
   if (!k || k === f.k) return;
-  f.k = k; renderSheet(c); queueSave(c, 0);
+  const was = f.k.trim().toLowerCase(), counter = counterNames(c).includes(was), name = counter ? k.replace(/,/g, ' ') : k;
+  if (counter) setCounters(c, counterList(c).map(n => n.toLowerCase() === was ? name.trim() : n));
+  f.k = name; renderSheet(c); queueSave(c, 0);
 });
 
 /* ================= rolling against a PC's stat ================= */
@@ -9308,7 +9347,7 @@ function partyGlance(list, rolls = {}) {
 // Your side has the solid edge and a bold name; whoever is acting is boxed, those who have acted are greyed, and
 // anyone down or gone is struck through.
 // a fighter's sheet, if they have one here (monsters and groups have none, so no face)
-const faceByName = name => S.chars.find(c => c.name === name && (c.campaign || '') === (logCampaign() || '')) || null;
+const faceByName = name => S.chars.find(c => !tutOnly(c) && c.name === name && (c.campaign || '') === (logCampaign() || '')) || null;
 function turnRow({ n = '', name, us, mark, warn = false, tip = '', now = false, done = false, gone = false, tail = '', body = '', more = '' }) {
   return `<li class="crow ${us ? 'us' : 'them'}${now ? ' now' : ''}${done && !now ? ' done' : ''}${gone ? ' gone' : ''}"${now ? ' aria-current="step"' : ''}>
     <div class="chead"><span class="cno">${n}</span>${facePic(faceByName(name), 24)}<b class="cname">${esc(name)}</b><small class="cmark${warn ? ' warn' : ''}"${tip ? ` title="${attr(tip)}"` : ''}>${esc(mark)}</small>${tail}</div>
@@ -9576,7 +9615,8 @@ if (bridge) {
 }
 
 // ⌘E opens the oracle panel: question, odds, Return. ⌘B puts the cursor in the roll bar's dice box.
-window.inkwellOracle = () => openOracle();
+// the key and the button are one thing: on the tutorial's oracle step both open the box with its question and Likely in
+window.inkwellOracle = () => tutAskStep() ? NEXT_DO.tut('ask') : openOracle();
 window.inkwellDiceBox = () => { if ($('#dungeon').hidden) showView('log'); $('#pbExpr').focus(); $('#pbExpr').select(); };
 
 /* ================= focus mode ================= */
@@ -9593,9 +9633,10 @@ window.inkwellPlay = () => $('#btnPlay').click();
 // The oracle: the question goes in the log with the odds, then the answer. With no question, it answers the one
 // already written in the log. reset runs once the dice are in (the box is only emptied if the roll went ahead).
 async function askOracle(q, chance, reset = () => {}, at = null) {
-  const name = LIKE.find(l => l[1] === chance)[0], r = await myDice(q || `The oracle (${name})`, () => computeOracle(chance));
+  const name = LIKE.find(l => l[1] === chance)[0], onRails = tutorialOn() && (st => st.act && !st.ans)(tutState());
+  const r = await myDice(q || `The oracle (${name})`, () => computeOracle(chance, onRails));
   if (!r) return false;
-  const text = (q ? `? ${q} (${name})\n` : '') + r.line, onRails = tutorialOn() && (st => st.act && !st.ans)(tutState());
+  const text = (q ? `? ${q} (${name})\n` : '') + r.line;
   reset();
   await throwDice({ title: q || name, dice: r.dice, big: r.ans, line: text });
   $('#pbLast').textContent = `${name}: ${r.ans}`;
@@ -9760,7 +9801,7 @@ function postParts(scope, opts = {}) {
         out.push(`<li><strong>${esc(c.name)}</strong> (PC)${bits.length ? `: ${esc(bits.join('; '))}` : ''}</li>`);
       }
       for (const e of npcs) {
-        const sheet = S.chars.find(c => c.kind === 'npc' && c.name.toLowerCase() === e.name.toLowerCase()), about = sheet && charField(sheet, 'About').split('\n')[0];
+        const sheet = S.chars.find(c => c.kind === 'npc' && !tutOnly(c) && c.name.toLowerCase() === e.name.toLowerCase()), about = sheet && charField(sheet, 'About').split('\n')[0];
         const bits = [about, ...e.values].filter(Boolean);
         out.push(`<li><strong>${esc(e.name)}</strong>${bits.length ? `: ${esc(bits.join('; '))}` : ''}</li>`);
       }
@@ -9901,12 +9942,16 @@ $('#sizeUp').onclick = () => textSize(1);
 $('#sizeReset').onclick = () => textSize(0);
 window.inkwellTextSize = textSize;
 
+// Right after an Alt shortcut, any accent the dead key still tries to type is dropped (a box may have just taken focus)
+let altKeyAt = 0;
+document.addEventListener('beforeinput', e => { if (Date.now() - altKeyAt < 600 && /^[\u00b4\u0060\u00a8\u02c6\u02dc\u02d9\u0300-\u036f]+$/.test(e.data || '')) e.preventDefault(); }, true);
 document.addEventListener('keydown', e => {
   // The web build has no ⌘ or Ctrl shortcuts at all: every one of them has a button. Its keys are Alt (Option) plus
   // the Mac's letter; the keydown is stopped so no character (Option+E's accent, say) reaches the log or a box.
-  if (WEB && e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing) {
+  // (a Mac's dead key, Option+E, can come with isComposing set and key "Dead", so only e.code is trusted)
+  if (WEB && e.altKey && !e.ctrlKey && !e.metaKey) {
     const f = (WEB_KEYS[e.code] || [])[e.shiftKey ? 1 : 0];
-    if (f) { e.preventDefault(); if (!e.repeat) f(); return; }
+    if (f) { e.preventDefault(); altKeyAt = Date.now(); if (!e.repeat) f(); return; }
   }
   if (!WEB && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); S.dirty = true; save(); }
   // In the Mac app these come from the menus; in a browser the page handles them. All are ⌘ plus a left-hand key.

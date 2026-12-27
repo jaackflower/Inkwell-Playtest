@@ -80,6 +80,15 @@
   // a die's worth, to pick the best weapon to start on: the biggest die (two kept-highest dice a bit more), plus or minus
   const worth = d => { const ds = [...String(d).matchAll(/d(\d+)/g)].map(m => +m[1]), mod = +(String(d).match(/([+-]\d+)$/) || [0, 0])[1]; return (ds.length ? Math.max(...ds) : 0) + (ds.length > 1 ? 1 : 0) + mod * 2; };
   const bestWeapon = c => weaponsOf(c).reduce((best, w) => !best || worth(Arms.damage(w, wb())) > worth(Arms.damage(best, wb())) ? w : best, '');
+  // Cairn: someone met (an NPC) with no stats gets STR, DEX and WIL (average, 10 unless given) written on their sheet, so
+  // the fight works and the player can see and change them. HP is written by the caller, who knows what to give.
+  function giveStats(c, v = {}) {
+    if (wb() || c.kind === 'pc') return;
+    const add = ['STR', 'DEX', 'WIL'].filter(k => !c.fields.some(f => f.k.trim().toUpperCase() === k)).map(k => ({ k, v: String(v[k.toLowerCase()] || 10) }));
+    if (!add.length) return;
+    const at = c.fields.findIndex(f => !/^about$/i.test(f.k));
+    c.fields.splice(at < 0 ? c.fields.length : at, 0, ...add); queueSave(c, 0);
+  }
   function addPC(c) {
     // they start on their best weapon (the menu on their row changes it)
     const t = worn(c), weapon = bestWeapon(c), own = num(c, 'Armour');
@@ -98,7 +107,7 @@
   };
   // e: their entry in Inkwell's own bestiary (foes.js), when the genre has one: its weapon, DEX and WIL, and how it fights
   function addFoe(name, kind, sheetOf, e) {
-    const P = PRESETS[kind] || PRESETS.tough, c = sheetOf || S.chars.find(o => o.kind !== 'pc' && o.name.toLowerCase() === name.toLowerCase());
+    const P = PRESETS[kind] || PRESETS.tough, c = sheetOf || S.chars.find(o => o.kind !== 'pc' && !tutOnly(o) && o.name.toLowerCase() === name.toLowerCase());
     const p = { id: B.next++, name: c ? c.name : name, file: c ? c.file : '', side: 'them', kind, grade: P.label };
     // a met person fights with what their sheet carries
     if (c && bestWeapon(c)) p.weapon = bestWeapon(c);
@@ -112,6 +121,11 @@
       p.notes = [e[3]].filter(Boolean);
     }
     p.max = p.hp;
+    // an NPC with no stats gets them written on their sheet (Cairn): the grade's STR, HP and DEX and WIL, else an average 10
+    if (c && c.kind !== 'pc' && !wb()) {
+      giveStats(c, { str: p.str, dex: p.dex, wil: p.wil });
+      if (num(c, 'HP') == null) { const f = c.fields.find(f => /^hp$/i.test(f.k)); if (f) f.v = `${p.hp}/${p.hp}`; else c.fields.push({ k: 'HP', v: `${p.hp}/${p.hp}` }); queueSave(c, 0); }
+    }
     // a named NPC with HP on their sheet uses it
     if (c && c.fields.some(f => /^hp$/i.test(f.k) && /\d/.test(f.v))) { delete p.hp; delete p.max; }
     B.people.push(p);
@@ -533,9 +547,11 @@
     const arms = weapons.length || p.pc || p.ally ? `<select data-weapon="${p.id}" aria-label="${n}'s weapon">${[...weapons, ''].map(w => opt(w, w ? `${w.replace(/\s*\(.*\)$/, '')} (${Arms.damage(w, wb())})` : `Unarmed (${Arms.damage('Fist', wb())})`, w === (p.weapon || ''))).join('')}</select>`
       : `<span>${esc(p.weapon ? `${p.weapon} ${p.dice}` : p.dice)}${p.pierce ? ', ignores armour' : ''}</span>`;
     // anyone on the party strip under the fight changes HP and armour there, so here they are only read
+    // Cairn: STR beside HP, for anyone with one (a foe's is its own; it drops when damage goes past 0 HP)
+    const sv = wb() ? null : str(p), strBit = sv == null ? '' : `<span class="cnum"><span>STR</span><b>${sv}</b></span>`;
     const ro = c && window.onStrip && onStrip(c), hpText = h.cur == null ? '?' : `${h.cur}/${h.max}`, defText = wb() ? p.ac || 10 : p.armour || 0;
-    if (ro) return `<span class="cnum"><span>HP</span><b>${hpText}</b></span><span class="cnum"><span>${def}</span><b>${defText}</b></span>${wb() && p.hd ? `<span>HD ${p.hd}</span>` : ''}${arms}`;
-    return `<span class="cnum"><span>HP</span><button data-hp="${p.id}|-1" aria-label="Less HP for ${n}">−</button><b>${hpText}</b><button data-hp="${p.id}|1" aria-label="More HP for ${n}">+</button></span>
+    if (ro) return `<span class="cnum"><span>HP</span><b>${hpText}</b></span>${strBit}<span class="cnum"><span>${def}</span><b>${defText}</b></span>${wb() && p.hd ? `<span>HD ${p.hd}</span>` : ''}${arms}`;
+    return `<span class="cnum"><span>HP</span><button data-hp="${p.id}|-1" aria-label="Less HP for ${n}">−</button><b>${hpText}</b><button data-hp="${p.id}|1" aria-label="More HP for ${n}">+</button></span>${strBit}
       <span class="cnum"><span>${def}</span><button data-def="${p.id}|-1" aria-label="Less ${def} for ${n}">−</button><b>${defText}</b><button data-def="${p.id}|1" aria-label="More ${def} for ${n}">+</button></span>
       ${wb() && p.hd ? `<span>HD ${p.hd}</span>` : ''}${arms}`;
   }
@@ -611,7 +627,7 @@
     const targets = foes(a), h = t => hp(t);
     return `<h2>${esc(a.name)}'s turn. What do they do?</h2>
       ${wb() ? '' : `<div class="cfield cinline"><span>Fighting</span><select id="bHow" aria-label="Position" title="From weakness rolls d4; from a strong position, d12">${opt('', 'Normally')}${opt('weak', 'From weakness: d4')}${opt('strong', 'From a strong position: d12')}</select></div>`}
-      <div class="ckinds">${targets.map(t => `<button data-pick data-hit="${t.id}"><b>Attack ${esc(t.name)}</b><small>HP ${h(t).cur == null ? '?' : `${h(t).cur}/${h(t).max}`}${wb() ? ` · AC ${t.ac || 10}` : t.armour ? ` · armour ${t.armour}` : ''}${!wb() && h(t).cur === 0 ? ' · the next hit comes off STR' : ''}</small></button>`).join('')}
+      <div class="ckinds">${targets.map(t => `<button data-pick data-hit="${t.id}"><b>Attack ${esc(t.name)}</b><small>HP ${h(t).cur == null ? '?' : `${h(t).cur}/${h(t).max}`}${wb() ? ` · AC ${t.ac || 10}` : `${str(t) != null ? ` · STR ${str(t)}` : ''}${t.armour ? ` · armour ${t.armour}` : ''}`}${!wb() && h(t).cur === 0 ? ' · the next hit comes off STR' : ''}</small></button>`).join('')}
         ${typeof noRun === 'function' && noRun() ? '' : '<button data-pick data-bact="flee"><b>Run for it</b><small>a DEX save to get away</small></button>'}
         <button data-pick data-bact="skip"><b>Something else</b><small>write it in the log, and on</small></button></div>
       ${a.side === 'them' ? '<div class="cnav"><button data-bact="auto" data-esc>Back to what they chose</button></div>' : ''}${last('')}`;
@@ -627,7 +643,7 @@
         <button id="bAdd">+ Enemy</button></div>
       ${monsters() ? `<div class="cadd"><select id="bMonster" aria-label="Add a monster">${opt('', `+ A monster from the ${wb() ? 'White Box' : 'Cairn'} bestiary…`)}${monsters().map(m => opt(m[0], m[0])).join('')}</select></div>`
         : beasts.length ? `<div class="cadd"><select id="bBeast" aria-label="Add a beast">${opt('', '+ A beast…')}${beasts.map(n => opt(n, n)).join('')}</select></div>` : ''}
-      ${others.length ? `<div class="cfield"><span>People you know</span><div class="cpick">${others.map(c => unfit(c) ? `<button disabled title="${attr(unfit(c))}: can't fight">${unfit(c) === 'Dead' ? '† ' : ''}${esc(c.name)} <small>${esc(unfit(c))}</small></button>` : (typeof isAlly === 'function' && isAlly(c) ? `<button data-addpc="${attr(c.file)}" title="On your side">+ ${esc(c.name)}</button><button data-addnpc="${attr(c.file)}" title="Against you">against me</button>` : `<button data-addnpc="${attr(c.file)}" title="Against you">+ ${esc(c.name)}</button><button data-addpc="${attr(c.file)}" title="On your side">with me</button>`)).join('')}</div></div>` : ''}
+      ${others.length ? `<div class="cfield"><span>People you know</span><div class="cpick">${others.map(c => unfit(c) ? `<button disabled title="${attr(unfit(c))}: can't fight">${unfit(c) === 'Dead' ? '† ' : ''}${esc(c.name)} <small>${esc(unfit(c))}</small></button>` : (side => `<div class="cperson"><b>${esc(c.name)}</b>${side}</div>`)((typeof isAlly === 'function' && isAlly(c) ? [1, 0] : [0, 1]).map(w => w ? `<button data-addpc="${attr(c.file)}" title="On your side" aria-label="${attr(c.name)} with me">With me</button>` : `<button data-addnpc="${attr(c.file)}" title="Against you" aria-label="${attr(c.name)} against me">Against me</button>`).join(''))).join('')}</div></div>` : ''}
       ${missing.length ? `<div class="cfield"><span>Also on your side</span><div class="cpick">${missing.map(c => unfit(c) ? `<button disabled title="${attr(unfit(c))}: can't fight">${unfit(c) === 'Dead' ? '† ' : ''}${esc(c.name)} <small>${esc(unfit(c))}</small></button>` : `<button data-addpc="${attr(c.file)}">+ ${esc(c.name)}</button>`).join('')}</div></div>` : ''}
       <div class="cnav"><button class="cmain" id="bStart"${ready ? ' data-enter' : ' disabled title="Add someone on each side first"'}>Start the fight</button></div>
       <p class="hint">${ready ? 'Starting rolls who goes first.' : 'Add someone to fight, then start.'}</p>`;
@@ -735,7 +751,13 @@
     return { key, label: PRESETS[key].label, fixed: !e };
   }
 
-  window.Brawl = { grade, entry: name => beastOf(name) || personOf(name), presets: PRESETS, armourFor: gear => wb() ? acOf(gear.toLowerCase()) : armourOf(gear.toLowerCase()), render, addMonster: n => { load(); addMonster(n); save(); render(); }, monsters, findFoe,
+  // Who is still on you in a fight that has started and is not over (none while it is only being set up, or once one side is
+  // gone). Read from the saved fight each time, so a closed fight or a reload never leaves anything stuck. Time waits for it.
+  function openFoes() {
+    const keep = B;
+    try { B = Object.assign(fresh(), ls.get(key(), null) || {}); return B.round > 0 && !over() ? B.people.filter(p => p.side === 'them' && standing(p)).map(p => p.name) : []; } finally { B = keep; }
+  }
+  window.Brawl = { open: openFoes, grade, entry: name => beastOf(name) || personOf(name), presets: PRESETS, armourFor: gear => wb() ? acOf(gear.toLowerCase()) : armourOf(gear.toLowerCase()), render, addMonster: n => { load(); addMonster(n); save(); render(); }, monsters, findFoe,
     add(forms, n = 1, lead = '', sheetOf = null, grades = []) { load(); if (B.round && B.people.every(p => p.side !== 'them' || !standing(p))) B = fresh(); if (!B.people.some(p => p.side === 'us')) ourSide(sheetOf).forEach(addPC); addMet([].concat(forms), n, sheetOf, grades); if (lead && !B.round) B.lead = lead; save(); }, people: () => (B ? B.people : []), toHit, hurt: (p, n) => hurt(p, n, []),
     // damage outside a fight (a trap, a door that fights back) by the same rules, straight onto the sheet
     hurtSheet: (c, n, dice = []) => hurt({ file: c.file, pc: true, name: c.name, hp: num(c, 'HP') || 0, max: num(c, 'HP') || 0, str: num(c, 'STR') || 0 }, n, dice), clear() { load(); B = fresh(); save(); } };

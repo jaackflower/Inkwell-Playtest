@@ -1263,6 +1263,12 @@ p.st-part.st-note{margin:0;padding-top:14px}
 @keyframes fbblink{50%{background:var(--fg);color:var(--bg)}}
 #btnFeedback.blink{animation:fbblink 1.4s steps(1) 4}
 @media (prefers-reduced-motion:reduce){#btnFeedback.blink{animation:none}}
+/* the playtest has closed (web build): the page shows only this screen */
+#closedScreen{display:none}
+html.over body>*:not(#closedScreen){display:none!important}
+html.over #closedScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100vh;padding:24px;text-align:center;background:var(--bg);color:var(--fg)}
+#closedScreen h1{font-size:22px;margin:0}
+#closedScreen p{margin:0;max-width:420px;font-size:15px;line-height:1.45}
 /* the next action: a thin line, a band of dither, a thin line (1-bit, both themes) */
 button.main,button.cmain,.eopt.main{border:4px solid transparent;background:linear-gradient(var(--bg),var(--bg)) padding-box,var(--checker) border-box;box-shadow:0 0 0 1px var(--fg),inset 0 0 0 1px var(--fg);margin:1px;font-weight:700}
 button.main:hover,button.cmain:hover,.eopt.main:hover{background:linear-gradient(var(--fg),var(--fg)) padding-box,var(--checker) border-box;color:var(--bg)}
@@ -1270,6 +1276,7 @@ button.main:active,button.cmain:active,.eopt.main:active{background:var(--checke
 </style>
 </head>
 <body>
+<div id="closedScreen"><h1>The playtest has closed</h1><p>Thank you for playing Inkwell. The playtest is over and the game is no longer open here.</p><p>If you haven't sent your thoughts yet, the feedback form is still open.</p><a class="fb-go" id="closedForm" target="_blank" rel="noopener">Open the feedback form</a></div>
 <header class="bar">
   <button id="btnFiles" aria-label="Logs" title="Your campaigns and logs">☰</button>
   <svg class="logo" viewBox="0 0 32 30" aria-hidden="true"><path d="M27 0h3v1h-3zM25 1h2v1h-2zM28 1h3v1h-3zM23 2h3v1h-3zM27 2h3v1h-3zM22 3h3v1h-3zM26 3h3v1h-3zM21 4h3v1h-3zM25 4h3v1h-3zM20 5h3v1h-3zM24 5h3v1h-3zM20 6h2v1h-2zM23 6h3v1h-3zM20 7h1v1h-1zM22 7h2v1h-2zM19 8h3v1h-3zM19 9h1v1h-1zM11 10h10v1h-10zM11 11h10v1h-10zM12 12h8v1h-8zM12 13h8v1h-8zM9 14h14v1h-14zM7 15h3v1h-3zM11 15h14v1h-14zM6 16h3v1h-3zM10 16h16v1h-16zM5 17h3v1h-3zM9 17h18v1h-18zM5 18h3v1h-3zM9 18h18v1h-18zM5 19h3v1h-3zM9 19h18v1h-18zM5 20h3v1h-3zM9 20h4v1h-4zM23 20h4v1h-4zM5 21h3v1h-3zM9 21h4v1h-4zM14 21h8v1h-8zM23 21h4v1h-4zM5 22h3v1h-3zM9 22h4v1h-4zM23 22h4v1h-4zM5 23h3v1h-3zM9 23h4v1h-4zM14 23h5v1h-5zM23 23h4v1h-4zM5 24h8v1h-8zM23 24h4v1h-4zM5 25h22v1h-22zM5 26h22v1h-22zM6 27h20v1h-20zM4 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM10 28h1v1h-1zM12 28h1v1h-1zM14 28h1v1h-1zM16 28h1v1h-1zM18 28h1v1h-1zM20 28h1v1h-1zM22 28h1v1h-1zM24 28h1v1h-1zM26 28h1v1h-1zM5 29h1v1h-1zM7 29h1v1h-1zM9 29h1v1h-1zM11 29h1v1h-1zM13 29h1v1h-1zM15 29h1v1h-1zM17 29h1v1h-1zM19 29h1v1h-1zM21 29h1v1h-1zM23 29h1v1h-1zM25 29h1v1h-1z"/></svg>
@@ -1286,7 +1293,7 @@ button.main:active,button.cmain:active,.eopt.main:active{background:var(--checke
   <button id="btnSettings" title="Settings: new campaigns, look, play and files">Settings</button>
   <button id="btnTheme" title="Light / dark">◐</button>
 </header>
-<dialog class="dlg web-only" id="nudge"><form method="dialog"><h3>Playtest</h3><p>Open the feedback form now, so you don't forget. Fill it in as you play, or when you're done.</p><div class="dlg-act"><button value="cancel" formnovalidate id="nudgeNo" data-key="Escape">Not now</button><button type="button" class="big" id="nudgeGo">Open the form now</button></div></form></dialog>
+<dialog class="dlg web-only" id="nudge"><form method="dialog"><h3>Playtest</h3><p id="nudgeDays"></p><p id="nudgeText">Open the feedback form now, so you don't forget. Fill it in as you play, or when you're done.</p><div class="dlg-act"><button value="cancel" formnovalidate id="nudgeNo" data-key="Escape">Not now</button><button type="button" class="big" id="nudgeGo">Open the form now</button></div></form></dialog>
 <dialog class="dlg" id="setupDlg">
   <form method="dialog">
     <h3 id="suTitle"></h3>
@@ -1992,6 +1999,8 @@ const WEB_LIMITS = {
 // new tab by the Feedback button. Empty: the button says the link is coming. The page itself never sends anything.
 const APP_VERSION = '1.0';
 const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScnkfIRpD47I1MbyUg08Bgid20RO2rT-fuFYgPwqMuSZH_Akw/viewform';
+// The playtest's last day (web build): change this one date to move it. Shown in the pop-up; nothing is locked after it.
+const PLAYTEST_END = '2027-01-04';
 const webOff = what => WEB && WEB_LIMITS[what] === false;
 const webCapHit = () => {
   if (!WEB || !WEB_LIMITS.logs || S.files.length < WEB_LIMITS.logs) return false;
@@ -2529,11 +2538,28 @@ $('#setFeedback').onclick = () => { $('#setDlg').close(); openFeedback(); };
 // The playtest pop-up (web build only): on every visit, straight away, a centred pop-up asks for the feedback form and
 // the Feedback button blinks. Once per visit: Escape or Not now closes it, and it does not come back. The button opens the form.
 const NUDGE = { shown: false };
+// What the pop-up says about the end date: days left, the last day, or closed. now is a Date (for the checks).
+function playtestNote(now = new Date()) {
+  const [y, m, d] = PLAYTEST_END.split('-').map(Number), end = new Date(y, m - 1, d);
+  const left = Math.round((end - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+  const on = `${d} ${end.toLocaleString('en-GB', { month: 'long' })}`;
+  if (left < 0) return { closed: true, line: 'The playtest has closed.' };
+  return { closed: false, line: left === 0 ? `Today is the last day of the playtest (${on}).` : `The playtest closes in ${left} day${left === 1 ? '' : 's'} (${on}).` };
+}
+// After the end date the web build shows only the closed screen: the game is not reachable.
+function playtestClosed() {
+  if (!WEB || !playtestNote().closed) return false;
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  document.documentElement.classList.add('over');
+  $('#closedForm').href = FEEDBACK_URL || '#';
+  return true;
+}
 function nudgeShow() {
-  if (!WEB || NUDGE.shown) return;
+  if (!WEB || NUDGE.shown || playtestClosed()) return;
   NUDGE.shown = true;
   const nd = $('#nudge');
   if (nd.open) return;
+  $('#nudgeDays').textContent = playtestNote().line;
   nd.showModal();
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { $('#btnFeedback').classList.add('blink'); $('#btnFeedback').addEventListener('animationend', () => $('#btnFeedback').classList.remove('blink'), { once: true }); }
 }

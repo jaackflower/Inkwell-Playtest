@@ -15,7 +15,8 @@
   const who = id => B.people.find(p => p.id === +id);
   const sheet = p => p.file && S.chars.find(c => c.file === p.file);
   const num = (c, k) => { const m = charField(c, k).match(/-?\d+/); return m ? +m[0] : null; };
-  const nm = p => `${p.name} (${p.pc ? 'PC' : 'NPC'})`;
+  // a detachment of several reads "Outlaws ×4 (NPC)", as the add-on writes its groups, so the log's readers count them
+  const nm = p => `${p.name}${p.det > 1 ? ` ×${p.det}` : ''} (${p.pc ? 'PC' : 'NPC'})`;
   // your own: a PC, or an NPC who came with you (a hireling in the dungeon). Their sheets keep what happens to them.
   const mine = p => !!(p.pc || p.ally);
   // one of yours whose sheet says Dying, Wounded or Dead can't fight, even in a fight already going
@@ -236,13 +237,50 @@
       Object.assign(p, { hd: h.hd, hp: h.hp, ac: +(ac.match(/\[(\d+)\]/) || [0, 10])[1], dice: (dmg || 'd6').replace(/\s/g, ''), weapon: attacks.replace(/\s*\(.*?\)/g, ''),
         notes: [special && !/^none$/i.test(special) ? special : ''].filter(Boolean) });
     } else {
-      const [, hp, armour, str, dex, wil, attacks, notes] = m, dmg = attacks.match(/\((d\d+(?:\+d\d+)*)/);
-      Object.assign(p, { hp, armour, str, dex, wil, dice: dmg ? dmg[1] : 'd6', pierce: /ignores armou?r/i.test(attacks), weapon: attacks.split(/,\s*(?![^()]*\))/)[0].replace(/\s*\(.*?\)/g, '') || '',
+      const [, hp, armour, str, dex, wil, attacks, notes] = m, dmg = attacks.match(/\((d\d+(?:\+d\d+)*)/), arms = attacks.split(/,\s*(?![^()]*\))/).filter(a => !/^\s*detachment\s*$/i.test(a));
+      Object.assign(p, { hp, armour, str, dex, wil, dice: dmg ? dmg[1] : 'd6', pierce: /ignores armou?r/i.test(attacks), weapon: (arms[0] || '').replace(/\s*\(.*?\)/g, ''),
         notes: notes.slice(0) });
+      // the bestiary's biggest things (dragons, giants, elementals) are a detachment all by themselves
+      if (/(^|,\s*)detachment\s*$/i.test(attacks)) p.det = 1;
+      // the first attack (the one the dice come from) has the blast quality: a detachment does not impair it
+      if (/\([^)]*\bblast\b/i.test(arms[0] || '')) p.blast = 1;
     }
     p.max = p.hp;
     B.people.push(p);
   }
+
+  /* ---------- detachments (Cairn 1e p.14) ---------- */
+  // A crowd of like foes fighting together is one detachment: one row, one turn, one set of numbers. Attacks on it by
+  // one person are impaired (d4); its attacks on people are enhanced (d12) and blast, a roll for each of your side.
+  // Critical damage routs it; 0 STR destroys it. Inkwell's reading, where the book leaves it open: four or more of one
+  // kind (a creature's own notes can say two, or never), Cairn only, joined before the fight starts with no asking;
+  // the detachment takes the toughest one's HP, armour and stats, as one creature would; routed, never "weakened".
+  const DET_AT = 4;
+  const isDet = p => !!(p && p.det) && !wb();
+  const baseName = n => String(n).replace(/\s+\d+$/, '');
+  const detAt = p => { const t = (p.notes || []).join(' '); return /never[^.]*detachment/i.test(t) ? 0 : /\btwo or more\b[^.]*detachment/i.test(t) ? 2 : DET_AT; };
+  const groupable = p => p.side === 'them' && !p.file && !p.pc && !p.ally && !p.det && !p.solo;
+  // fold like foes into one detachment, or into the one already there; true if anything changed
+  function gather() {
+    if (wb() || B.round) return false;
+    const by = {};
+    for (const p of B.people) if (groupable(p)) (by[baseName(p.name)] = by[baseName(p.name)] || []).push(p);
+    let changed = false;
+    for (const [base, ps] of Object.entries(by)) {
+      const old = B.people.find(p => p.det > 1 && p.base === base), at = detAt(ps[0]);
+      if (!at || (!old && ps.length < at)) continue;
+      const members = [...(old ? old.members : []), ...ps], top = members.reduce((a, b) => (b.max || b.hp || 0) > (a.max || a.hp || 0) ? b : a);
+      const d = old || { id: B.next++, side: 'them', base };
+      Object.assign(d, { name: Arms.many(base), det: members.length, members, kind: top.kind, grade: top.grade, beast: top.beast, monster: top.monster,
+        hp: top.max || top.hp, max: top.max || top.hp, armour: top.armour || 0, str: top.str, dex: top.dex, wil: top.wil, dice: top.dice, weapon: top.weapon, pierce: top.pierce, notes: top.notes });
+      if (!old) B.people.splice(B.people.indexOf(ps[0]), 0, d);
+      B.people = B.people.filter(p => !ps.includes(p));
+      changed = true;
+    }
+    return changed;
+  }
+  // said once in the log as the fight starts
+  const detNote = p => `(note: ${p.det > 1 ? `${p.det} ${p.name} fight as one detachment` : `the ${p.name} fights as a detachment`}: a d12 on each of you, a d4 on them)`;
 
   // what an attacker adds to hit in White Box: a monster its Hit Dice, a PC the STR bonus (DEX with a bow or gun)
   function toHit(p) {
@@ -298,6 +336,8 @@
     if (wb() && (hurtNow || lost * 2 >= them.length) && p.nerveRound !== B.round) return { act: 'nerve', why: hurtNow ? 'they are hurt' : 'half their side is down' };
     const targets = foes(p);
     if (!targets.length) return null;
+    // a detachment hits everyone it faces at once
+    if (isDet(p)) return { act: 'blast', why: targets.length > 1 ? 'a detachment hits everyone at once: a d12 for each' : `${targets[0].name} is the only one left` };
     const back = targets.find(t => t.id === p.lastBy), t = back || targets[Math.min(targets.length, Math.max(1, decide(targets.length))) - 1];
     return { act: 'attack', target: t.id, why: back ? `${t.name} hurt them` : targets.length > 1 ? `${t.name} is the one in reach` : `${t.name} is the only one left` };
   }
@@ -346,6 +386,7 @@
   function doPlan(p, pl) {
     if (pl.act === 'morale') return morale(p, pl);
     if (pl.act === 'nerve') return nerve(p);
+    if (pl.act === 'blast') return blast(p);
     return attack(p, who(pl.target), '');
   }
 
@@ -356,7 +397,7 @@
     B.done = false;
     // White Box binding wounds: what each of yours had at the start, so the end can say what the fight cost them
     if (B.round === 1) B.hp0 = Object.fromEntries(B.people.filter(p => mine(p) && sheet(p)).map(p => [p.name, hp(p).cur]));
-    const lines = [`(note: round ${B.round})`], dice = [];
+    const lines = [`(note: round ${B.round})`, ...(B.round === 1 ? B.people.filter(isDet).map(detNote) : [])], dice = [];
     // met on the road: a failed run, sneak or bluff gives them the first strike; catching them unawares gives you it
     if (B.round === 1 && B.lead) {
       const lead = B.lead;
@@ -398,7 +439,7 @@
   const call = p => p.pc || p.file ? p.name : `the ${p.name}`;
   const Call = p => call(p).replace(/^./, c => c.toUpperCase());
   const whose = n => /s$/.test(n) ? `${n}'` : `${n}'s`;
-  const its = p => p.beast || p.monster ? 'its' : 'their';
+  const its = p => (p.beast || p.monster) && !(p.det > 1) ? 'its' : 'their';
   // a hit that armour soaks up completely says what turned it: stone skin, scales, a shell, hide or armour
   function turned(t) {
     const n = `${t.name} ${(t.notes || []).join(' ')}`.toLowerCase();
@@ -441,8 +482,13 @@
       }
     } else {
       // enhanced (d12) when picked by hand, or when the foe is marked an easy target; impaired (d4) when picked by hand
-      const edge = !how && t.edge, enh = how === 'strong' || edge;
-      die = how === 'weak' ? 'd4' : enh ? 'd12' : a.monster || a.beast ? a.dice : dieOf(a, a.weapon);
+      // a detachment: one person's attack on it is impaired (d4), its attack on one person enhanced (d12), whatever was picked
+      const vsDet = isDet(t) && !isDet(a), byDet = isDet(a) && !isDet(t);
+      const edge = !how && t.edge && !vsDet, enh = how === 'strong' || edge;
+      // impaired: every damage die becomes a d4, the higher kept (twin daggers: two d4s); a blast is not impaired
+      const base = a.monster || a.beast ? a.dice : dieOf(a, a.weapon), blastVs = vsDet && (!!a.blast || /\bblast\b/i.test(a.weapon || '')), impaired = vsDet && !blastVs;
+      const ndice = (String(base).match(/d\d+/g) || []).length || 1;
+      die = impaired ? Array(ndice).fill('d4').join('+') : byDet ? 'd12' : how === 'weak' ? 'd4' : enh ? 'd12' : base;
       const armour = a.pierce ? 0 : t.armour || 0;
       S.rollFor = 'for damage';
       const r = /^d\d+(\+d\d+)+$/.test(die) ? keepHighest(die) : rollExpr(die);
@@ -455,11 +501,14 @@
       t.taken = { round: B.round, by: [...seen.by, a.id], top: Math.max(seen.top, rolled) };
       const ds = (r.dice || diceOf(r)).map(pc);
       dice.push(...ds);
-      const why = how === 'weak' ? ' (from weakness)' : how === 'strong' ? ' (from a strong position)' : edge ? ' (enhanced: easy target)' : '';
+      const why = impaired ? ' (impaired: a detachment)' : blastVs ? ' (blast: not impaired)' : byDet ? ' (enhanced: a detachment)' : how === 'weak' ? ' (from weakness)' : how === 'strong' ? ' (from a strong position)' : edge ? ' (enhanced: easy target)' : '';
       const keep = shared ? ` (highest counts: ${rolled} rolled, ${seen.top} already taken)` : '';
       lines.push(`d: ${nm(a)} hits ${nm(t)}${with_}${why} ${r.text}${armour ? ` −${armour} armour` : ''} -> ${dmg} damage${keep}`);
       // every attack hits in Cairn: said once, on the fight's first hit, or when the die isn't the weapon's
-      if (why) parts.push({ k: 'note', text: `${why.replace(/^ \(|\)$/g, '').replace(/^./, c => c.toUpperCase())}: a ${die}, whatever the weapon. Every attack hits in Cairn.` });
+      if (impaired) parts.push({ k: 'note', text: ndice > 1 ? `One against a detachment: a d4 for each die, the higher kept. Every attack hits in Cairn.` : `One against a detachment: a d4, whatever the weapon. Every attack hits in Cairn.` });
+      else if (blastVs) parts.push({ k: 'note', text: `A blast is not impaired by a detachment: it rolls its own die. Every attack hits in Cairn.` });
+      else if (byDet) parts.push({ k: 'note', text: `A detachment against one: a d12, whatever the weapon.` });
+      else if (why) parts.push({ k: 'note', text: `${why.replace(/^ \(|\)$/g, '').replace(/^./, c => c.toUpperCase())}: a ${die}, whatever the weapon. Every attack hits in Cairn.` });
       else if (!B.hit) parts.push({ k: 'note', text: 'Every attack hits in Cairn: straight to the damage.' });
       if (shared) parts.push({ k: 'note', text: `Others hit ${t.name} this round: only the highest damage counts. ${seen.top} was already taken, so this adds ${dmg}.` });
       parts.push({ k: 'dmg', label: 'Damage', dice: ds, mods: [...(r.dice ? [] : modsOf(die)), ...(armour ? [`−${armour} armour`] : a.pierce && t.armour ? ['ignores armour'] : [])], total: dmg,
@@ -474,6 +523,27 @@
     land(lines, { kicker: `${wb() ? 'White Box' : 'Cairn'}, round ${B.round}: ${a.side === 'us' ? 'your side strikes' : 'they strike'}`,
       title: `${a.name} attacks ${call(t)}`, sub: weapon ? `with ${its(a)} ${weapon}${die ? `, ${die.replace(/^1d/, 'd')}` : ''}` : '',
       parts, big: first || !!(fell && (fell.crit || t.pc)) });
+  }
+
+  // A detachment's turn: enhanced and blast, so a d12 for each of your side still standing, less each one's armour,
+  // rolled one by one (your own dice ask for each), all on one screen.
+  async function blast(a) {
+    const lines = [], dice = [], parts = [], targets = foes(a), weapon = a.weapon ? a.weapon.replace(/\s*\(.*\)$/, '') : '';
+    parts.push({ k: 'note', text: targets.length > 1 ? 'A detachment hits everyone at once: a d12 for each, less armour.' : 'A detachment against one: a d12, whatever the weapon.' });
+    for (const t of targets) {
+      const armour = a.pierce ? 0 : t.armour || 0;
+      S.rollFor = `for damage to ${t.name}`;
+      const r = rollExpr('d12'), dmg = Math.max(0, r.total - armour), ds = diceOf(r);
+      dice.push(...ds);
+      lines.push(`d: ${nm(a)} hits ${nm(t)}${weapon ? ` with ${weapon}` : ''} (enhanced, blast: a detachment) ${r.text}${armour ? ` −${armour} armour` : ''} -> ${dmg} damage`);
+      parts.push({ k: 'dmg', label: 'Damage', dice: ds, mods: armour ? [`−${armour} armour`] : a.pierce && t.armour ? ['ignores armour'] : [], total: dmg, loud: !dmg ? turned(t) : '' });
+      if (dmg) { const h = harm(t, dmg, dice); lines.push(...h.out); parts.push(h.part); }
+    }
+    S.rollFor = '';
+    const first = !B.hit, fell = parts.some(p => p.k === 'harm' && p.state && (p.crit || p.pc));
+    B.hit = true;
+    land(lines, { kicker: `Cairn, round ${B.round}: they strike`, title: `${Call(a)} ${a.det > 1 ? 'attack' : 'attacks'} ${targets.length > 1 ? 'your whole side' : call(targets[0])}`,
+      sub: `${weapon ? `with ${its(a)} ${weapon}, ` : ''}d12${targets.length > 1 ? ' each' : ''}`, parts, big: first || fell });
   }
 
   // what a damage die adds or takes off, for the screen: d6+1 -> "+1", d6-1 -> "−1"
@@ -511,8 +581,10 @@
     out.push(`=> ${nm(t)}: 0 HP, and ${-left} off STR (${now} left)`);
     part.str = { from: was, to: now, max: most, why: h.cur > 0 ? `${-left} past 0 HP comes off STR` : 'already on 0 HP: it comes off STR' };
     if (now <= 0) {
-      t.dead = true; if (mine(t)) status(t, 'Dead'); out.push(`=> ${nm(t)} is dead`);
-      Object.assign(part, { state: 'Dead', stateText: 'No STR left: that is death in Cairn.' });
+      t.dead = true; if (mine(t)) status(t, 'Dead');
+      // a detachment of several is wiped out: one line with the count, so the log's readers count each of them
+      out.push(t.det > 1 ? `=> ${t.name} ×${t.det} (NPC): destroyed, ${t.det} dead` : `=> ${nm(t)} is dead`);
+      Object.assign(part, { state: 'Dead', stateText: isDet(t) ? 'No STR left: the detachment is destroyed.' : 'No STR left: that is death in Cairn.' });
       return res;
     }
     S.rollFor = `for ${whose(t.name)} STR save`;
@@ -524,7 +596,12 @@
     const kept = r.dice.length > 1;
     part.save = { k: 'roll', label: 'STR save', need: `${vs} or under`, dice: r.dice.map(d => ({ ...d, pc: !!mine(t) })), mods: [], total: r.big,
       out: ok ? 'Holds on' : 'Fails', miss: !ok };
-    if (!ok) {
+    if (!ok && isDet(t)) {
+      // a detachment that takes critical damage is routed: it breaks and runs (out of the fight, nothing to search)
+      t.out = 'fled';
+      out.push(`=> ${nm(t)} ${t.det > 1 ? 'take' : 'takes'} critical damage and ${t.det > 1 ? 'are' : 'is'} routed: ${t.det > 1 ? 'they break' : 'it breaks'} and run${t.det > 1 ? '' : 's'}`);
+      Object.assign(part, { crit: true, state: 'Critical damage: routed', stateText: 'A detachment that takes critical damage breaks and runs. Out of the fight.' });
+    } else if (!ok) {
       // A failed save: your side crawls and dies within the hour unless tended; NPCs and monsters are simply dead (Cairn 2e, p.64)
       if (mine(t)) { t.down = true; status(t, 'Dying: critical damage. Dies within the hour unless tended'); } else t.dead = true;
       out.push(mine(t) ? `=> ${nm(t)} takes critical damage: they can only crawl, and die within the hour unless someone helps them`
@@ -551,6 +628,7 @@
     if (!wb() && hp(p).cur === 0) return { mark: '0 HP', warn: true, tip: 'The next hit comes off STR' };
     if (B.round && B.late.includes(p.id)) return { mark: 'Acts late', tip: 'Failed the DEX save: acts after the enemy' };
     
+    if (isDet(p)) return { mark: p.det > 1 ? `Detachment of ${p.det}` : 'Detachment', tip: 'Fights as one: attacks on it roll d4; it hits each of your side with a d12' };
     return { mark: p.pc ? 'PC' : p.side === 'us' ? 'Ally' : 'Foe', tip: p.side === 'us' ? 'On your side' : 'Against you' };
   }
   // HP and armour with −/+, and the weapon (a menu for anyone with a sheet)
@@ -558,12 +636,12 @@
     const h = hp(p), c = sheet(p), def = wb() ? 'AC' : 'Armour', n = attr(p.name);
     const weapons = p.pc || c ? [...new Set([...weaponsOf(c), p.weapon].filter(Boolean))] : [];
     const arms = weapons.length || p.pc || p.ally ? `<select data-weapon="${p.id}" aria-label="${n}'s weapon">${[...weapons, ''].map(w => opt(w, w ? `${w.replace(/\s*\(.*\)$/, '')} (${Arms.damage(w, wb())})` : `Unarmed (${Arms.damage('Fist', wb())})`, w === (p.weapon || ''))).join('')}</select>`
-      : `<span>${esc(p.weapon ? `${p.weapon} ${p.dice}` : p.dice)}${p.pierce ? ', ignores armour' : ''}</span>`;
+      : `<span>${esc(isDet(p) ? `${p.weapon ? `${p.weapon} ` : ''}d12, blast` : p.weapon ? `${p.weapon} ${p.dice}` : p.dice)}${p.pierce ? ', ignores armour' : ''}</span>`;
     // anyone on the party strip under the fight changes HP and armour there, so here they are only read
     // Cairn: STR beside HP, for anyone with one (a foe's is its own; it drops when damage goes past 0 HP)
     const sv = wb() ? null : str(p), strBit = sv == null ? '' : `<span class="cnum"><span>STR</span><b>${sv}</b></span>`;
     // Cairn: an easy target (tripped, helpless, caught out) takes enhanced attacks, a d12
-    const easy = wb() ? '' : `<button data-edge="${p.id}" aria-pressed="${!!p.edge}" title="Tripped or helpless: attacks on ${n} roll d12">${p.edge ? 'Easy target: d12' : 'Easy target'}</button>`;
+    const easy = wb() || isDet(p) ? '' : `<button data-edge="${p.id}" aria-pressed="${!!p.edge}" title="Tripped or helpless: attacks on ${n} roll d12">${p.edge ? 'Easy target: d12' : 'Easy target'}</button>`;
     const ro = c && window.onStrip && onStrip(c), hpText = h.cur == null ? '?' : `${h.cur}/${h.max}`, defText = wb() ? p.ac || 10 : p.armour || 0;
     if (ro) return `<span class="cnum"><span>HP</span><b>${hpText}</b></span>${strBit}<span class="cnum"><span>${def}</span><b>${defText}</b></span>${wb() && p.hd ? `<span>HD ${p.hd}</span>` : ''}${easy}${arms}`;
     return `<span class="cnum"><span>HP</span><button data-hp="${p.id}|-1" aria-label="Less HP for ${n}">−</button><b>${hpText}</b><button data-hp="${p.id}|1" aria-label="More HP for ${n}">+</button></span>${strBit}
@@ -575,7 +653,7 @@
     const live = B.round && !over(), people = B.round ? [...B.order.map(who).filter(Boolean), ...ordered().filter(p => !B.order.includes(p.id))] : ordered();
     const rows = people.map((p, i) => turnRow({ n: B.round && B.order.includes(p.id) ? i + 1 : '', name: p.name, us: p.side === 'us', ...mark(p),
       now: live && i === B.turn, done: live && i < B.turn, gone: !standing(p), body: numbers(p), more: about(p),
-      tail: B.round ? '' : `<button class="x" data-drop="${p.id}" aria-label="Take ${attr(p.name)} out">×</button>` }));
+      tail: B.round ? '' : `${p.det > 1 && p.members ? `<button class="x" data-split="${p.id}" title="Fight them one by one">Split up</button>` : ''}<button class="x" data-drop="${p.id}" aria-label="Take ${attr(p.name)} out">×</button>` }));
     const note = !B.round ? '' : wb() ? 'The side that wins the d6 goes first' : B.late.length ? 'Acts late: failed the DEX save' : 'Passed the DEX save: before the enemy';
     return `<div class="cwho"><div class="ccap"><span>${B.round ? 'Turn order' : 'Who is in it'}</span><small>${note}</small></div>
       <ol class="corder">${rows.join('') || '<li class="hint">No one yet.</li>'}</ol></div>`;
@@ -590,7 +668,7 @@
   const back = () => window.fightReturn ? fightReturn().view : window.Delve && Delve.active() ? 'dungeon' : 'log';
   // the fallen who can be searched once it's over: dead, or gave up, and only while someone of yours still stands
   const lootable = () => B.people.some(p => p.side === 'us' && standing(p)) ? B.people.filter(p => p.side === 'them' && (p.dead || p.down || p.out === 'gave up')) : [];
-  const fallenWords = () => Arms.fallenWords(lootable().map(p => ({ name: p.name, named: !!(p.pc || p.file) })));
+  const fallenWords = () => Arms.fallenWords(lootable().map(p => p.det > 1 ? { name: p.base, named: false, n: p.det } : { name: p.name, named: !!(p.pc || p.file) }));
   // White Box: "(note: hurt in the fight: Ada 3, Nell 2)" after the fight's end, so a bandage can bind what it cost (index.html bindable)
   const hurtNote = () => { if (!wb() || !B.hp0) return ''; const l = B.people.filter(p => mine(p) && sheet(p) && B.hp0[p.name] != null && !p.dead && !isDead(sheet(p)) && hp(p).cur < B.hp0[p.name]).map(p => `${p.name} ${B.hp0[p.name] - hp(p).cur}`); return l.length ? `\n(note: hurt in the fight: ${l.join(', ')})` : ''; };
   function banner() {
@@ -605,7 +683,8 @@
   function search() {
     const list = lootable(), end = ending(), dice = [], finds = [], empty = [];
     if (!list.length) return;
-    for (const p of list) {
+    // a detachment is searched body by body, each member as they came into the fight
+    for (const p of list.flatMap(p => p.det > 1 && p.members ? p.members.map(m => ({ ...m, name: p.base })) : [p])) {
       const f = lootBody({ name: p.name, from: call(p), beast: !!p.beast, weapons: p.weapon && Arms.isWeapon(p.weapon) && !p.beast ? [p.weapon] : [] }, dice);
       if (!f.length) empty.push(call(p));
       finds.push(...f);
@@ -635,14 +714,14 @@
       if (!B.plan) { B.plan = plan(a); save(); }
       const pl = B.plan, t = pl && pl.target && who(pl.target);
       if (!pl) return `<h2>${esc(a.name)} has nobody left to fight</h2><div class="cnav"><button class="cmain" id="bNext" data-enter>Next turn</button></div>${last('')}`;
-      const what = pl.act === 'attack' ? `${a.name} attacks ${t.name}` : pl.act === 'morale' ? `${a.name}'s side checks its morale` : `${a.name} is shaken: does it keep fighting?`;
+      const what = pl.act === 'blast' ? `${Call(a)} ${a.det > 1 ? 'attack' : 'attacks'} ${foes(a).length > 1 ? 'your whole side' : foes(a)[0].name}` : pl.act === 'attack' ? `${a.name} attacks ${t.name}` : pl.act === 'morale' ? `${a.name}'s side checks its morale` : `${a.name} is shaken: does it keep fighting?`;
       return `<h2>${esc(a.name)}'s turn</h2><div class="cplan"><b>${esc(what)}</b><span>Because ${esc(pl.why)}.</span></div>
         <div class="cnav"><button data-bact="manual">Choose something else</button><span class="gap"></span><button class="cmain" id="bDo" data-enter>Roll</button></div>${last('')}`;
     }
     const targets = foes(a), h = t => hp(t);
     return `<h2>${esc(a.name)}'s turn. What do they do?</h2>
       ${wb() ? '' : `<div class="cfield cinline"><span>Fighting</span><select id="bHow" aria-label="Position" title="From weakness rolls d4; from a strong position, d12">${opt('', 'Normally')}${opt('weak', 'From weakness: d4')}${opt('strong', 'From a strong position: d12')}</select></div>`}
-      <div class="ckinds">${targets.map(t => `<button data-pick data-hit="${t.id}"><b>Attack ${esc(t.name)}</b><small>HP ${h(t).cur == null ? '?' : `${h(t).cur}/${h(t).max}`}${wb() ? ` · AC ${t.ac || 10}` : `${str(t) != null ? ` · STR ${str(t)}` : ''}${t.armour ? ` · armour ${t.armour}` : ''}`}${!wb() && h(t).cur === 0 ? ' · the next hit comes off STR' : ''}</small></button>`).join('')}
+      <div class="ckinds">${targets.map(t => `<button data-pick data-hit="${t.id}"><b>Attack ${esc(t.name)}</b><small>HP ${h(t).cur == null ? '?' : `${h(t).cur}/${h(t).max}`}${wb() ? ` · AC ${t.ac || 10}` : `${str(t) != null ? ` · STR ${str(t)}` : ''}${t.armour ? ` · armour ${t.armour}` : ''}`}${!wb() && h(t).cur === 0 ? ' · the next hit comes off STR' : ''}${isDet(t) && !isDet(a) ? ' · a detachment: a d4' : ''}</small></button>`).join('')}
         ${typeof noRun === 'function' && noRun() ? '' : '<button data-pick data-bact="flee"><b>Run for it</b><small>a DEX save to get away</small></button>'}
         <button data-pick data-bact="skip"><b>Something else</b><small>write it in the log, and on</small></button></div>
       ${a.side === 'them' ? '<div class="cnav"><button data-bact="auto" data-esc>Back to what they chose</button></div>' : ''}${last('')}`;
@@ -661,6 +740,7 @@
       ${others.length ? `<div class="cfield"><span>People you know</span><div class="cpick">${others.map(c => unfit(c) ? `<button disabled title="${attr(unfit(c))}: can't fight">${unfit(c) === 'Dead' ? '† ' : ''}${esc(c.name)} <small>${esc(unfit(c))}</small></button>` : (side => `<div class="cperson"><b>${esc(c.name)}</b>${side}</div>`)((typeof isAlly === 'function' && isAlly(c) ? [1, 0] : [0, 1]).map(w => w ? `<button data-addpc="${attr(c.file)}" title="On your side" aria-label="${attr(c.name)} with me">With me</button>` : `<button data-addnpc="${attr(c.file)}" title="Against you" aria-label="${attr(c.name)} against me">Against me</button>`).join(''))).join('')}</div></div>` : ''}
       ${missing.length ? `<div class="cfield"><span>Also on your side</span><div class="cpick">${missing.map(c => unfit(c) ? `<button disabled title="${attr(unfit(c))}: can't fight">${unfit(c) === 'Dead' ? '† ' : ''}${esc(c.name)} <small>${esc(unfit(c))}</small></button>` : `<button data-addpc="${attr(c.file)}">+ ${esc(c.name)}</button>`).join('')}</div></div>` : ''}
       <div class="cnav"><button class="cmain" id="bStart"${ready ? ' data-enter' : ' disabled title="Add someone on each side first"'}>Start the fight</button></div>
+      ${B.people.some(isDet) ? `<p class="hint cdet">${esc(B.people.some(p => p.det > 1) ? 'Four or more alike fight as one detachment: a d12 on each of you, a d4 on them.' : 'It fights as a detachment: a d12 on each of you, a d4 on it.')}</p>` : ''}
       <p class="hint">${ready ? 'Starting rolls who goes first.' : 'Add someone to fight, then start.'}</p>`;
   }
 
@@ -671,9 +751,12 @@
     if (!B.round && !B.people.length) { ourSide(null).forEach(addPC); save(); }
     // before it starts, anyone Dying, Wounded or Dead stays out of it
     if (!B.round && B.people.some(sit)) { B.people = B.people.filter(p => !sit(p)); save(); }
+    // like foes, four or more, join into one detachment before it starts (Cairn)
+    if (gather()) save();
     const rules = wb() ? 'White Box' : 'Cairn';
     const how = wb() ? ['Each round both sides roll a d6. High goes first.', 'To hit: d20 + bonus, at or over AC. Monsters add their HD.', 'A hit does the weapon\'s damage. At 0 HP they\'re dead.']
-      : ['Each PC makes a DEX save to act before the enemy.', 'Attacks always hit: roll the weapon\'s die and take off armour.', 'The rest comes off HP. Past 0, it comes off STR, then a STR save.'];
+      : ['Each PC makes a DEX save to act before the enemy.', 'Attacks always hit: roll the weapon\'s die and take off armour.', 'The rest comes off HP. Past 0, it comes off STR, then a STR save.',
+        ...(B.people.some(isDet) ? ['A detachment fights as one: a d12 on each of you, a d4 on it. Critical damage routs it; 0 STR destroys it.'] : [])];
     el.innerHTML = `<div class="cstep">
       <div class="cround"><h2>${B.round ? `Round ${B.round}` : 'Fight'}</h2><small class="ckind">${rules} rules</small>${wb() && B.round ? `<span class="csub">${B.first === 'us' ? 'your side goes first' : 'they go first'}</span>` : ''}
         <span class="gap"></span>${rulesButton()}${B.round ? `<button id="bEnd"${over() ? (lootable().length ? ' data-esc' : ' class="cmain" data-enter') : ''}>End the fight</button>` : ''}</div>
@@ -698,11 +781,13 @@
     else if (b.id === 'bAdd') { const n = $('#bName').value.trim(); if (!n) return $('#bName').focus(); addFoe(n, $('#bKind').value); }
     else if (d.edge) { const p = who(d.edge); if (p) p.edge = !p.edge; }
     else if (d.drop) B.people = B.people.filter(p => p.id !== +d.drop);
+    // a detachment split up before the start: its members back as they came, never joined again
+    else if (d.split) { const p = who(d.split); if (p && p.members && !B.round) B.people.splice(B.people.indexOf(p), 1, ...p.members.map(m => ({ ...m, solo: true }))); }
     else if (d.hp) { const [id, n] = d.hp.split('|'), p = who(id), h = hp(p); setHP(p, Math.max(0, Math.min(h.max, h.cur + +n))); }
     else if (d.def) { const [id, n] = d.def.split('|'), p = who(id); if (wb()) p.ac = Math.max(8, (p.ac || 10) + +n); else p.armour = Math.max(0, Math.min(3, (p.armour || 0) + +n)); }
     else if (b.id === 'bStart') return own('Who goes first', () => order());
     else if (b.id === 'bNext') return own(B.turn >= B.order.length - 1 ? 'A new round' : 'Next turn', () => nextTurn());
-    else if (b.id === 'bDo') { const a = actor(), pl = B.plan, t = pl && pl.target && who(pl.target); if (a && pl) return own(t ? `${a.name} attacks ${t.name}` : `${a.name}: ${pl.act}`, () => doPlan(actor(), B.plan)); }
+    else if (b.id === 'bDo') { const a = actor(), pl = B.plan, t = pl && pl.target && who(pl.target); if (a && pl) return own(t ? `${a.name} attacks ${t.name}` : pl.act === 'blast' ? `${a.name} attack your side` : `${a.name}: ${pl.act}`, () => doPlan(actor(), B.plan)); }
     else if (d.hit) { const a = actor(), t = who(d.hit), how = ($('#bHow') || {}).value || ''; if (a && t) return own(`${a.name} attacks ${t.name}`, () => attack(actor(), who(d.hit), how)); }
     else if (d.bact === 'manual') B.manual = true;
     else if (d.bact === 'auto') B.manual = false;
@@ -774,7 +859,7 @@
     try { B = Object.assign(fresh(), ls.get(key(), null) || {}); return B.round > 0 && !over() ? B.people.filter(p => p.side === 'them' && standing(p)).map(p => p.name) : []; } finally { B = keep; }
   }
   window.Brawl = { open: openFoes, grade, entry: name => beastOf(name) || personOf(name), presets: PRESETS, armourFor: gear => wb() ? acOf(gear.toLowerCase()) : armourOf(gear.toLowerCase()), render, addMonster: n => { load(); addMonster(n); save(); render(); }, monsters, findFoe,
-    add(forms, n = 1, lead = '', sheetOf = null, grades = []) { load(); if (B.round && B.people.every(p => p.side !== 'them' || !standing(p))) B = fresh(); if (!B.people.some(p => p.side === 'us')) ourSide(sheetOf).forEach(addPC); addMet([].concat(forms), n, sheetOf, grades); if (lead && !B.round) B.lead = lead; save(); }, people: () => (B ? B.people : []), toHit, hurt: (p, n) => hurt(p, n, []),
+    add(forms, n = 1, lead = '', sheetOf = null, grades = []) { load(); if (B.round && B.people.every(p => p.side !== 'them' || !standing(p))) B = fresh(); if (!B.people.some(p => p.side === 'us')) ourSide(sheetOf).forEach(addPC); addMet([].concat(forms), n, sheetOf, grades); gather(); if (lead && !B.round) B.lead = lead; save(); }, people: () => (B ? B.people : []), toHit, hurt: (p, n) => hurt(p, n, []),
     // damage outside a fight (a trap, a door that fights back) by the same rules, straight onto the sheet
     hurtSheet: (c, n, dice = []) => hurt({ file: c.file, pc: true, name: c.name, hp: num(c, 'HP') || 0, max: num(c, 'HP') || 0, str: num(c, 'STR') || 0 }, n, dice), clear() { load(); B = fresh(); save(); } };
 })();

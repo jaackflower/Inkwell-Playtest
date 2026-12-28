@@ -1255,11 +1255,11 @@ p.st-part.st-note{margin:0;padding-top:14px}
   #dungeon .dg-write{order:7}
   #dungeon .dg-key{order:8;margin-bottom:14px}
 }
-/* the feedback nudge (web build): a small corner note that never blocks the page; the button blinks, black and white */
-.nudge{position:fixed;right:12px;bottom:12px;z-index:20;max-width:300px;padding:10px 12px;background:var(--bg);border:2px solid var(--fg);box-shadow:4px 4px 0 var(--fg);font-size:12px}
-.nudge[hidden]{display:none}
-.nudge p{margin:0 0 8px}
-.nudge .nudge-btns{display:flex;gap:8px}
+/* the playtest pop-up (web build): a centred pop-up that dims the page, black and white; the Feedback button blinks */
+#nudge{width:min(400px,calc(100vw - 32px))}
+#nudge::backdrop{background:var(--dither)}
+#nudge p{margin:0 0 14px;font-size:15px;line-height:1.45}
+#nudge .dlg-act{margin-top:4px}
 @keyframes fbblink{50%{background:var(--fg);color:var(--bg)}}
 #btnFeedback.blink{animation:fbblink 1.4s steps(1) 4}
 @media (prefers-reduced-motion:reduce){#btnFeedback.blink{animation:none}}
@@ -1286,7 +1286,7 @@ button.main:active,button.cmain:active,.eopt.main:active{background:var(--checke
   <button id="btnSettings" title="Settings: new campaigns, look, play and files">Settings</button>
   <button id="btnTheme" title="Light / dark">◐</button>
 </header>
-<div class="nudge web-only" id="nudge" role="status" hidden><p>Been playing a while? Tell us what worked and what did not.</p><div class="nudge-btns"><button type="button" id="nudgeGo">Give feedback</button><button type="button" id="nudgeNo">Not now</button></div></div>
+<dialog class="dlg web-only" id="nudge"><form method="dialog"><h3>Playtest</h3><p>Open the feedback form now, so you don't forget. Fill it in as you play, or when you're done.</p><div class="dlg-act"><button value="cancel" formnovalidate id="nudgeNo" data-key="Escape">Not now</button><button type="button" class="big" id="nudgeGo">Open the form now</button></div></form></dialog>
 <dialog class="dlg" id="setupDlg">
   <form method="dialog">
     <h3 id="suTitle"></h3>
@@ -1854,7 +1854,7 @@ Easy 0, tough +1, perilous +2.</pre>
         </details>
         <details class="fold">
           <summary>Credits</summary>
-        <p class="credit"><a href="https://cairnrpg.com/first-edition/" target="_blank"><b>Cairn</b></a> (first edition) by Yochai Gal, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. The PC maker follows its character creation, and the dungeon crawl's shop its equipment prices, in Inkwell's own words, shared under the same license.</p>
+        <p class="credit"><a href="https://cairnrpg.com/first-edition/" target="_blank"><b>Cairn</b></a> (first edition) by Yochai Gal, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. The PC maker follows its character creation, Cairn fights its combat rules (detachments too), and the dungeon crawl's shop its equipment prices, in Inkwell's own words, shared under the same license.</p>
         <p class="credit"><a href="https://cairnrpg.com/first-edition/" target="_blank"><b>Cairn Bestiary</b></a> compiled by Yochai Gal, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. Its creatures are the monsters in Cairn fights, as printed.</p>
         <p class="credit"><b>White Box: Fantastic Medieval Adventure Game</b> by Charlie Mason (<a href="https://www.seattlehillgames.com" target="_blank">Seattle Hill Games</a>). Its monsters are the monsters in White Box fights, its equipment prices are the dungeon crawl's shop, and its chance of finding a secret door is how anyone looks for a hidden way in a dungeon: Open Game Content under the Open Game License 1.0a. <button type="button" id="oglBtn">Read the licence</button></p>
         <p class="credit"><a href="https://cairnrpg.com" target="_blank"><b>Cairn 2e</b></a> by Yochai Gal, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. Travel and its weather follow its wilderness rules, the day its watches, and a week's care its rest for lost stats, in Inkwell's own words, shared under the same license.</p>
@@ -2526,23 +2526,19 @@ $('#fbCopy').onclick = () => {
 };
 $('#btnFeedback').onclick = openFeedback;
 $('#setFeedback').onclick = () => { $('#setDlg').close(); openFeedback(); };
-// The nudge (web build only): after 20 minutes in a visit, once, a small corner note asks for feedback and the Feedback
-// button blinks. It waits for a quiet moment (no fight open, no dialog or full screen, no typing just now) and tries again.
-const NUDGE = { ms: 20 * 60 * 1000, retry: 30000, shown: false, key: 0 };
-document.addEventListener('keydown', () => { NUDGE.key = Date.now(); }, true);
-function nudgeQuiet() {
-  const ae = document.activeElement, field = ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable);
-  return !foesOpen().length && !document.querySelector('dialog[open]') && feedbackScreen() === (VIEW_WORDS[S.viewNow] || VIEW_WORDS.log) && !(field && Date.now() - NUDGE.key < 8000);
-}
-function nudgeTry() {
+// The playtest pop-up (web build only): on every visit, straight away, a centred pop-up asks for the feedback form and
+// the Feedback button blinks. Once per visit: Escape or Not now closes it, and it does not come back. The button opens the form.
+const NUDGE = { shown: false };
+function nudgeShow() {
   if (!WEB || NUDGE.shown) return;
-  if (!nudgeQuiet()) { setTimeout(nudgeTry, NUDGE.retry); return; }
-  NUDGE.shown = true; $('#nudge').hidden = false;
+  NUDGE.shown = true;
+  const nd = $('#nudge');
+  if (nd.open) return;
+  nd.showModal();
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { $('#btnFeedback').classList.add('blink'); $('#btnFeedback').addEventListener('animationend', () => $('#btnFeedback').classList.remove('blink'), { once: true }); }
 }
-if (WEB) setTimeout(nudgeTry, NUDGE.ms);
-$('#nudgeNo').onclick = () => { $('#nudge').hidden = true; };
-$('#nudgeGo').onclick = () => { $('#nudge').hidden = true; if (FEEDBACK_URL) window.open(FEEDBACK_URL, '_blank', 'noopener'); else openFeedback(); };
+if (WEB) nudgeShow();
+$('#nudgeGo').onclick = () => { $('#nudge').close(); if (FEEDBACK_URL) window.open(FEEDBACK_URL, '_blank', 'noopener'); else openFeedback(); };
 
 $('#setExport').onclick = exportAll;
 $('#setImport').onclick = () => $('#webImportFile').click();

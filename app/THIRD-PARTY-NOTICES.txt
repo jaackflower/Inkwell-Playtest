@@ -20,7 +20,8 @@ Lonelog
 Cairn (first edition)
   by Yochai Gal. https://cairnrpg.com/first-edition/
   Licence: CC BY-SA 4.0.
-  Used for: the PC maker's character creation, and the dungeon crawl shop's equipment prices.
+  Used for: the PC maker's character creation, Cairn fights (detachments included), and the dungeon crawl shop's
+  equipment prices.
 
 Cairn 2e
   by Yochai Gal. https://cairnrpg.com
